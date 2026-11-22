@@ -12,6 +12,8 @@ const News = require('../models/News');
 const AdminLog = require('../models/AdminLog');
 const Advertisement = require('../models/Advertisement');
 const Activity = require('../models/Activity');
+const GraniteColor = require('../models/GraniteColor');
+const HomeBanner = require('../models/HomeBanner');
 const { successResponse, errorResponse } = require('../utils/apiResponse');
 
 // All routes require Super Admin authentication
@@ -1163,6 +1165,305 @@ router.delete('/activities/:id', async (req, res) => {
     }
 
     return successResponse(res, 'Activity / Blog post deleted successfully');
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+/**
+ * --------------------------------------------------------------------------
+ * 13. STONE GALLERY COLORS MANAGEMENT (Granite Colors Gallery)
+ * --------------------------------------------------------------------------
+ */
+
+// GET /api/admin/super/gallery-colors
+router.get('/gallery-colors', async (req, res) => {
+  try {
+    const { search, status } = req.query;
+    const filter = {};
+    if (search) {
+      filter.$or = [
+        { name: { $regex: search, $options: 'i' } },
+        { color_group: { $regex: search, $options: 'i' } },
+        { origin: { $regex: search, $options: 'i' } }
+      ];
+    }
+    if (status && status !== 'all') {
+      filter.status = status;
+    }
+
+    const colors = await GraniteColor.find(filter).sort({ sort_order: 1, createdAt: -1 });
+    return successResponse(res, 'Gallery stone colors retrieved', colors);
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+// POST /api/admin/super/gallery-colors
+router.post('/gallery-colors', async (req, res) => {
+  try {
+    const { name, image, color_group, origin, description, status = 'active', sort_order = 0 } = req.body;
+    if (!name || !name.trim()) {
+      return errorResponse(res, 'Stone color name is required', null, 400);
+    }
+    if (!image || !image.trim()) {
+      return errorResponse(res, 'Stone sample image is required', null, 400);
+    }
+
+    const cleanName = name.trim();
+    const existing = await GraniteColor.findOne({ name: { $regex: new RegExp(`^${cleanName}$`, 'i') } });
+    if (existing) {
+      return errorResponse(res, `A stone color named "${cleanName}" already exists.`, null, 409);
+    }
+
+    const color = await GraniteColor.create({
+      name: cleanName,
+      image,
+      color_group: color_group || 'General',
+      origin: origin || 'India',
+      description,
+      status,
+      sort_order: Number(sort_order) || 0
+    });
+
+    return successResponse(res, 'Stone color added to gallery successfully', color, 201);
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+// PUT /api/admin/super/gallery-colors/:id
+router.put('/gallery-colors/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { name, image, color_group, origin, description, status, sort_order } = req.body;
+
+    const color = await GraniteColor.findById(id);
+    if (!color) {
+      return errorResponse(res, 'Stone color not found', null, 404);
+    }
+
+    if (name) {
+      const cleanName = name.trim();
+      const existing = await GraniteColor.findOne({ 
+        name: { $regex: new RegExp(`^${cleanName}$`, 'i') },
+        _id: { $ne: id }
+      });
+      if (existing) {
+        return errorResponse(res, `Another stone color named "${cleanName}" already exists.`, null, 409);
+      }
+      color.name = cleanName;
+    }
+
+    if (image) color.image = image;
+    if (color_group !== undefined) color.color_group = color_group;
+    if (origin !== undefined) color.origin = origin;
+    if (description !== undefined) color.description = description;
+    if (status) color.status = status;
+    if (sort_order !== undefined) color.sort_order = Number(sort_order);
+
+    await color.save();
+    return successResponse(res, 'Stone color updated successfully', color);
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+// PATCH /api/admin/super/gallery-colors/:id/status
+router.patch('/gallery-colors/:id/status', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+    if (!['active', 'inactive'].includes(status)) {
+      return errorResponse(res, 'Status must be active or inactive', null, 400);
+    }
+
+    const color = await GraniteColor.findByIdAndUpdate(id, { $set: { status } }, { new: true });
+    if (!color) {
+      return errorResponse(res, 'Stone color not found', null, 404);
+    }
+    return successResponse(res, `Stone color status set to ${status}`, color);
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+// DELETE /api/admin/super/gallery-colors/:id
+router.delete('/gallery-colors/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const color = await GraniteColor.findByIdAndDelete(id);
+    if (!color) {
+      return errorResponse(res, 'Stone color not found', null, 404);
+    }
+    return successResponse(res, 'Stone color removed from gallery');
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+/**
+ * --------------------------------------------------------------------------
+ * 14. HOME PAGE ADS & BANNER MANAGEMENT (With Duration, Priority & Status Toggle)
+ * --------------------------------------------------------------------------
+ */
+
+// GET /api/admin/super/home-banners
+router.get('/home-banners', async (req, res) => {
+  try {
+    const { status, search } = req.query;
+    const filter = {};
+    if (status && status !== 'all') {
+      filter.status = status;
+    }
+    if (search) {
+      filter.$or = [
+        { title: { $regex: search, $options: 'i' } },
+        { subtitle: { $regex: search, $options: 'i' } },
+        { description: { $regex: search, $options: 'i' } }
+      ];
+    }
+
+    const banners = await HomeBanner.find(filter).sort({ sort_order: 1, createdAt: -1 });
+    return successResponse(res, 'Home banners retrieved successfully', banners);
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+// POST /api/admin/super/home-banners
+router.post('/home-banners', async (req, res) => {
+  try {
+    const {
+      title,
+      subtitle,
+      description,
+      image,
+      mobile_image,
+      button_text,
+      button_url,
+      target_type = 'none',
+      target_id,
+      sort_order = 0,
+      status = 'active',
+      start_date,
+      end_date,
+      priority = 0
+    } = req.body;
+
+    if (!title || !title.trim()) {
+      return errorResponse(res, 'Banner title is required', null, 400);
+    }
+    if (!image || !image.trim()) {
+      return errorResponse(res, 'Banner image URL or uploaded file is required', null, 400);
+    }
+
+    const banner = await HomeBanner.create({
+      title: title.trim(),
+      subtitle: subtitle?.trim(),
+      description: description?.trim(),
+      image,
+      mobile_image,
+      button_text: button_text?.trim(),
+      button_url: button_url?.trim(),
+      target_type,
+      target_id: target_id || undefined,
+      sort_order: Number(sort_order) || 0,
+      status,
+      start_date: start_date ? new Date(start_date) : undefined,
+      end_date: end_date ? new Date(end_date) : undefined,
+      priority: Number(priority) || 0
+    });
+
+    return successResponse(res, 'Home ad banner created successfully', banner, 201);
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+// PUT /api/admin/super/home-banners/:id
+router.put('/home-banners/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const banner = await HomeBanner.findById(id);
+    if (!banner) {
+      return errorResponse(res, 'Home banner not found', null, 404);
+    }
+
+    const {
+      title,
+      subtitle,
+      description,
+      image,
+      mobile_image,
+      button_text,
+      button_url,
+      target_type,
+      target_id,
+      sort_order,
+      status,
+      start_date,
+      end_date,
+      priority
+    } = req.body;
+
+    if (title) banner.title = title.trim();
+    if (subtitle !== undefined) banner.subtitle = subtitle?.trim();
+    if (description !== undefined) banner.description = description?.trim();
+    if (image) banner.image = image;
+    if (mobile_image !== undefined) banner.mobile_image = mobile_image;
+    if (button_text !== undefined) banner.button_text = button_text?.trim();
+    if (button_url !== undefined) banner.button_url = button_url?.trim();
+    if (target_type) banner.target_type = target_type;
+    if (target_id !== undefined) banner.target_id = target_id || undefined;
+    if (sort_order !== undefined) banner.sort_order = Number(sort_order);
+    if (status) banner.status = status;
+    if (start_date !== undefined) banner.start_date = start_date ? new Date(start_date) : undefined;
+    if (end_date !== undefined) banner.end_date = end_date ? new Date(end_date) : undefined;
+    if (priority !== undefined) banner.priority = Number(priority);
+
+    await banner.save();
+    return successResponse(res, 'Home ad banner updated successfully', banner);
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+// PATCH /api/admin/super/home-banners/:id/status (Fast On / Off switch)
+router.patch('/home-banners/:id/status', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const { status } = req.body;
+
+    if (!['active', 'inactive', 'scheduled'].includes(status)) {
+      return errorResponse(res, 'Status must be active, inactive, or scheduled', null, 400);
+    }
+
+    const banner = await HomeBanner.findByIdAndUpdate(
+      id,
+      { $set: { status, updatedAt: new Date() } },
+      { new: true }
+    );
+
+    if (!banner) {
+      return errorResponse(res, 'Home banner not found', null, 404);
+    }
+
+    return successResponse(res, `Home ad banner turned ${status === 'active' ? 'ON' : 'OFF'}`, banner);
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+// DELETE /api/admin/super/home-banners/:id
+router.delete('/home-banners/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const banner = await HomeBanner.findByIdAndDelete(id);
+    if (!banner) {
+      return errorResponse(res, 'Home banner not found', null, 404);
+    }
+    return successResponse(res, 'Home ad banner deleted successfully');
   } catch (err) {
     return errorResponse(res, err.message, err, 500);
   }

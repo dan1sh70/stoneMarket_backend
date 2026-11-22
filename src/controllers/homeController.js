@@ -3,11 +3,20 @@ const MainCategory = require('../models/MainCategory');
 const Product = require('../models/Product');
 const ServiceCategory = require('../models/ServiceCategory');
 const BusinessProfile = require('../models/BusinessProfile');
+const GraniteColor = require('../models/GraniteColor');
 const { successResponse, errorResponse } = require('../utils/apiResponse');
 
 exports.getBanners = async (req, res, next) => {
   try {
-    const banners = await HomeBanner.find({ status: 'active' }).sort({ sort_order: 1 });
+    const now = new Date();
+    // Only return banners that are active AND within their scheduled runtime duration (if configured)
+    const banners = await HomeBanner.find({
+      status: 'active',
+      $and: [
+        { $or: [{ start_date: { $exists: false } }, { start_date: null }, { start_date: { $lte: now } }] },
+        { $or: [{ end_date: { $exists: false } }, { end_date: null }, { end_date: { $gte: now } }] }
+      ]
+    }).sort({ sort_order: 1, priority: -1, createdAt: -1 });
     
     // Transform specifically to format the button and images
     const items = banners.map(b => ({
@@ -16,11 +25,14 @@ exports.getBanners = async (req, res, next) => {
       subtitle: b.subtitle,
       description: b.description,
       image: b.image,
-      mobile_image: b.mobile_image,
+      mobile_image: b.mobile_image || b.image,
+      start_date: b.start_date,
+      end_date: b.end_date,
       button: b.target_type !== 'none' ? {
         text: b.button_text,
         type: b.target_type,
-        id: b.target_id
+        id: b.target_id,
+        url: b.button_url
       } : null
     }));
 
@@ -41,12 +53,16 @@ exports.getCategories = async (req, res, next) => {
 
 exports.getStoneGallery = async (req, res, next) => {
   try {
+    // 1. Fetch active Granite Colors configured from Super Admin Gallery
+    const colors = await GraniteColor.find({ status: 'active' }).sort({ sort_order: 1, createdAt: -1 }).lean();
+
+    // 2. Also fetch top featured stone products for detailed specifications
     const products = await Product.find({ status: 'active' })
       .populate('vendorId', 'businessName')
       .limit(10)
       .lean();
 
-    const items = products.map(p => ({
+    const productItems = products.map(p => ({
       id: p._id,
       name: p.name,
       primary_image: p.images && p.images.length > 0 ? p.images[0] : null,
@@ -60,7 +76,21 @@ exports.getStoneGallery = async (req, res, next) => {
       unit: p.priceRange?.unit || 'Sq.Ft'
     }));
 
-    return successResponse(res, 'Stone gallery retrieved successfully', { items });
+    const colorItems = colors.map(c => ({
+      id: c._id,
+      name: c.name,
+      color_group: c.color_group,
+      origin: c.origin,
+      description: c.description,
+      primary_image: c.image,
+      image: c.image
+    }));
+
+    return successResponse(res, 'Stone gallery retrieved successfully', { 
+      items: productItems,
+      colors: colorItems,
+      stone_colors: colorItems
+    });
   } catch (err) {
     next(err);
   }
@@ -125,11 +155,21 @@ exports.getNearbyBusinesses = async (req, res, next) => {
 exports.getHome = async (req, res, next) => {
   try {
     // We fetch data directly to avoid double response headers
+    const now = new Date();
+    const hero_sliders = await HomeBanner.find({
+      status: 'active',
+      $and: [
+        { $or: [{ start_date: { $exists: false } }, { start_date: null }, { start_date: { $lte: now } }] },
+        { $or: [{ end_date: { $exists: false } }, { end_date: null }, { end_date: { $gte: now } }] }
+      ]
+    }).sort({ sort_order: 1, priority: -1, createdAt: -1 }).lean();
     
-    const hero_sliders = await HomeBanner.find({ status: 'active' }).sort({ sort_order: 1 }).lean();
     const catData = await MainCategory.find({ status: 'active' }).sort({ sort_order: 1 }).lean();
     
-    const stoneProducts = await Product.find({ status: 'active' }).limit(5).lean();
+    // Query colors gallery
+    const galleryColors = await GraniteColor.find({ status: 'active' }).sort({ sort_order: 1, createdAt: -1 }).limit(12).lean();
+
+    const stoneProducts = await Product.find({ status: 'active' }).limit(6).lean();
     const stone_gallery = stoneProducts.map(p => ({
       id: p._id,
       name: p.name,
@@ -176,6 +216,13 @@ exports.getHome = async (req, res, next) => {
         hero_sliders,
         categories: catData,
         stone_gallery,
+        gallery_colors: galleryColors.map(c => ({
+          id: c._id,
+          name: c.name,
+          color_group: c.color_group,
+          origin: c.origin,
+          image: c.image
+        })),
         support_services,
         nearby_businesses,
         activities,
