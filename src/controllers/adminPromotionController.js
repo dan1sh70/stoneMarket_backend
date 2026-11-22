@@ -299,6 +299,7 @@ async function getAdminPromotionStatistics(req, res) {
   try {
     const totalCampaigns = await PromotionCampaign.countDocuments({});
     const activeCampaigns = await PromotionCampaign.countDocuments({ campaign_status: 'active' });
+    const pausedCampaigns = await PromotionCampaign.countDocuments({ campaign_status: 'paused' });
     const feedCampaigns = await PromotionCampaign.countDocuments({ campaign_type: 'feed' });
     const listingCampaigns = await PromotionCampaign.countDocuments({ campaign_type: 'listing' });
 
@@ -310,13 +311,39 @@ async function getAdminPromotionStatistics(req, res) {
       { $group: { _id: null, totalRevenue: { $sum: '$total_amount' }, totalGst: { $sum: '$gst_amount' } } }
     ]);
 
+    // Aggregate engagement metrics (impressions & clicks) across all campaigns
+    const engagementResult = await PromotionCampaign.aggregate([
+      {
+        $group: {
+          _id: null,
+          totalImpressions: { $sum: '$impressions_count' },
+          totalClicks: { $sum: '$clicks_count' }
+        }
+      }
+    ]);
+
+    const feedEngagement = await PromotionCampaign.aggregate([
+      { $match: { campaign_type: 'feed' } },
+      {
+        $group: {
+          _id: null,
+          impressions: { $sum: '$impressions_count' },
+          clicks: { $sum: '$clicks_count' }
+        }
+      }
+    ]);
+
     const revenue = revenueResult[0]?.totalRevenue || 0;
     const gstCollected = revenueResult[0]?.totalGst || 0;
+    const totalImpressions = engagementResult[0]?.totalImpressions || 0;
+    const totalClicks = engagementResult[0]?.totalClicks || 0;
+    const ctr = totalImpressions > 0 ? ((totalClicks / totalImpressions) * 100).toFixed(2) : '0.00';
 
     return successResponse(res, 'Admin promotion statistics loaded', {
       campaigns: {
         total: totalCampaigns,
         active: activeCampaigns,
+        paused: pausedCampaigns,
         feed: feedCampaigns,
         listing: listingCampaigns
       },
@@ -327,6 +354,13 @@ async function getAdminPromotionStatistics(req, res) {
       financials: {
         total_revenue: revenue,
         total_gst_collected: gstCollected
+      },
+      engagement: {
+        total_impressions: totalImpressions,
+        total_clicks: totalClicks,
+        ctr_percentage: parseFloat(ctr),
+        feed_impressions: feedEngagement[0]?.impressions || 0,
+        feed_clicks: feedEngagement[0]?.clicks || 0
       }
     });
   } catch (error) {
