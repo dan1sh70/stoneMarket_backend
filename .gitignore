@@ -2,3 +2,6 @@ node_modules/
 .env
 coverage/
 .DS_Store
+*firebase*.json
+*-adminsdk-*.json
+config/*firebase*.json
