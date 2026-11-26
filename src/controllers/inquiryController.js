@@ -350,8 +350,7 @@ exports.submitGalleryDirectInquiry = async (req, res, next) => {
       });
 
       if (regionMatches.length > 0) {
-        // Sort by priority descending
-        regionMatches.sort((a, b) => (b.priority || 0) - (a.priority || 0));
+        // Dispatches equally to ALL matching vendors pre-selected by Admin for this area (no priority bias)
         matchedVendorIds = regionMatches.map(m => m.vendor_id?._id || m.vendor_id).filter(Boolean);
       } else {
         // Fallback: If no vendor matches specific region, include "All India" or all active pre-selected vendors
