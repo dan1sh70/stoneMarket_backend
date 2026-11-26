@@ -14,6 +14,7 @@ const Advertisement = require('../models/Advertisement');
 const Activity = require('../models/Activity');
 const GraniteColor = require('../models/GraniteColor');
 const HomeBanner = require('../models/HomeBanner');
+const InquiryRoutingRule = require('../models/InquiryRoutingRule');
 const { successResponse, errorResponse } = require('../utils/apiResponse');
 const { uploadToR2, isR2Configured } = require('../services/r2StorageService');
 
@@ -1536,6 +1537,176 @@ router.delete('/home-banners/:id', async (req, res) => {
       return errorResponse(res, 'Home banner not found', null, 404);
     }
     return successResponse(res, 'Home ad banner deleted successfully');
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+/**
+ * --------------------------------------------------------------------------
+ * 15. DEDICATED INQUIRY ROUTING & VENDOR ALLOCATION HUB
+ * --------------------------------------------------------------------------
+ */
+
+// GET /api/admin/super/inquiry-routing-rules
+router.get('/inquiry-routing-rules', async (req, res) => {
+  try {
+    const { rule_type, status, search } = req.query;
+    const filter = {};
+    if (rule_type && rule_type !== 'all') filter.rule_type = rule_type;
+    if (status && status !== 'all') filter.status = status;
+    if (search) {
+      filter.$or = [
+        { title: { $regex: search, $options: 'i' } },
+        { stone_color_name: { $regex: search, $options: 'i' } },
+        { category_name: { $regex: search, $options: 'i' } },
+        { service_name: { $regex: search, $options: 'i' } }
+      ];
+    }
+
+    const rules = await InquiryRoutingRule.find(filter)
+      .populate('assigned_vendors.vendor_id', 'business_name category address contact_phone business_type is_verified')
+      .populate('stone_color_id', 'name image color_group origin')
+      .sort({ createdAt: -1 });
+
+    return successResponse(res, 'Inquiry routing rules retrieved', rules);
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+// POST /api/admin/super/inquiry-routing-rules
+router.post('/inquiry-routing-rules', async (req, res) => {
+  try {
+    const {
+      title,
+      rule_type,
+      stone_color_id,
+      stone_color_name,
+      category_name,
+      service_name,
+      assigned_vendors,
+      requirement_filters,
+      status = 'active',
+      notes
+    } = req.body;
+
+    if (!title || !title.trim()) {
+      return errorResponse(res, 'Rule title is required', null, 400);
+    }
+    if (!rule_type) {
+      return errorResponse(res, 'Rule type is required', null, 400);
+    }
+
+    const rule = await InquiryRoutingRule.create({
+      title: title.trim(),
+      rule_type,
+      stone_color_id: stone_color_id || undefined,
+      stone_color_name: stone_color_name?.trim() || undefined,
+      category_name: category_name?.trim() || undefined,
+      service_name: service_name?.trim() || undefined,
+      assigned_vendors: Array.isArray(assigned_vendors) ? assigned_vendors : [],
+      requirement_filters: requirement_filters || {},
+      status,
+      notes: notes?.trim()
+    });
+
+    const populated = await InquiryRoutingRule.findById(rule._id)
+      .populate('assigned_vendors.vendor_id', 'business_name category address contact_phone business_type is_verified')
+      .populate('stone_color_id', 'name image color_group origin');
+
+    return successResponse(res, 'Inquiry routing rule created successfully', populated, 201);
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+// PUT /api/admin/super/inquiry-routing-rules/:id
+router.put('/inquiry-routing-rules/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const rule = await InquiryRoutingRule.findById(id);
+    if (!rule) {
+      return errorResponse(res, 'Inquiry routing rule not found', null, 404);
+    }
+
+    const {
+      title,
+      rule_type,
+      stone_color_id,
+      stone_color_name,
+      category_name,
+      service_name,
+      assigned_vendors,
+      requirement_filters,
+      status,
+      notes
+    } = req.body;
+
+    if (title) rule.title = title.trim();
+    if (rule_type) rule.rule_type = rule_type;
+    if (stone_color_id !== undefined) rule.stone_color_id = stone_color_id || undefined;
+    if (stone_color_name !== undefined) rule.stone_color_name = stone_color_name?.trim() || undefined;
+    if (category_name !== undefined) rule.category_name = category_name?.trim() || undefined;
+    if (service_name !== undefined) rule.service_name = service_name?.trim() || undefined;
+    if (assigned_vendors !== undefined && Array.isArray(assigned_vendors)) {
+      rule.assigned_vendors = assigned_vendors;
+    }
+    if (requirement_filters !== undefined) rule.requirement_filters = requirement_filters;
+    if (status) rule.status = status;
+    if (notes !== undefined) rule.notes = notes?.trim();
+
+    await rule.save();
+
+    const populated = await InquiryRoutingRule.findById(rule._id)
+      .populate('assigned_vendors.vendor_id', 'business_name category address contact_phone business_type is_verified')
+      .populate('stone_color_id', 'name image color_group origin');
+
+    return successResponse(res, 'Inquiry routing rule updated successfully', populated);
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+// DELETE /api/admin/super/inquiry-routing-rules/:id
+router.delete('/inquiry-routing-rules/:id', async (req, res) => {
+  try {
+    const { id } = req.params;
+    const rule = await InquiryRoutingRule.findByIdAndDelete(id);
+    if (!rule) {
+      return errorResponse(res, 'Inquiry routing rule not found', null, 404);
+    }
+    return successResponse(res, 'Inquiry routing rule deleted successfully');
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+// GET /api/admin/super/inquiry-routing-rules/candidates
+// Helper to fetch all options for building rules (Vendors, Stone varieties, Categories, Services)
+router.get('/inquiry-routing-rules/candidates', async (req, res) => {
+  try {
+    const [vendors, stoneColors, serviceCategories] = await Promise.all([
+      BusinessProfile.find({ status: 'active' })
+        .select('business_name category address contact_phone business_type is_verified email')
+        .sort({ business_name: 1 })
+        .lean(),
+      GraniteColor.find({ status: 'active' })
+        .select('name image color_group origin')
+        .sort({ name: 1 })
+        .lean(),
+      require('../models/ServiceCategory').find({ status: 'active' })
+        .select('name slug')
+        .sort({ name: 1 })
+        .lean()
+        .catch(() => [])
+    ]);
+
+    return successResponse(res, 'Candidates retrieved successfully', {
+      vendors,
+      stoneColors,
+      services: serviceCategories
+    });
   } catch (err) {
     return errorResponse(res, err.message, err, 500);
   }
