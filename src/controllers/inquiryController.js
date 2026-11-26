@@ -3,6 +3,7 @@ const Vendor = require('../models/Vendor');
 const BusinessProfile = require('../models/BusinessProfile');
 const Product = require('../models/Product');
 const User = require('../models/User');
+const GraniteColor = require('../models/GraniteColor');
 
 // @desc    Submit inquiry
 // @route   POST /api/v1/inquiries or /api/inquiries
@@ -274,6 +275,161 @@ exports.getAllInquiriesAdmin = async (req, res, next) => {
       .sort('-createdAt');
       
     res.json(inquiries);
+  } catch (err) {
+    next(err);
+  }
+};
+
+/**
+ * @desc    Submit Targeted Direct Gallery Inquiry
+ *          User selects stone & requirements (area, region, etc.)
+ *          Direct inquiry screen - NO vendor selection screen shown to user!
+ *          The inquiry is routed strictly to vendors pre-assigned by Admin for this stone & region.
+ * @route   POST /api/inquiries/gallery-direct
+ * @access  Private (Buyer/User)
+ */
+exports.submitGalleryDirectInquiry = async (req, res, next) => {
+  try {
+    const {
+      colorId,
+      colorName,
+      subject,
+      message,
+      requirements,
+      quantity,
+      unit,
+      thickness,
+      size,
+      finish,
+      grade,
+      deliveryLocation, // { city, state, address }
+      contactInfo,
+      attachments
+    } = req.body;
+
+    if (!colorId && !colorName) {
+      return res.status(400).json({ success: false, message: 'Stone colorId or colorName is required' });
+    }
+
+    // 1. Locate the stone color
+    let stone = null;
+    if (colorId) {
+      stone = await GraniteColor.findById(colorId).populate('assigned_vendors.vendor_id');
+    }
+    if (!stone && colorName) {
+      stone = await GraniteColor.findOne({
+        name: { $regex: new RegExp(`^${colorName.trim()}$`, 'i') }
+      }).populate('assigned_vendors.vendor_id');
+    }
+
+    if (!stone) {
+      return res.status(404).json({ success: false, message: 'Requested stone variety not found' });
+    }
+
+    // 2. Identify target region from deliveryLocation
+    const state = deliveryLocation?.state?.trim() || '';
+    const city = deliveryLocation?.city?.trim() || '';
+
+    // 3. Match against pre-assigned vendors configured by Super Admin
+    let matchedVendorIds = [];
+    if (stone.assigned_vendors && stone.assigned_vendors.length > 0) {
+      const activeAssignments = stone.assigned_vendors.filter(a => a.is_active);
+
+      // A: Exact regional match
+      const regionMatches = activeAssignments.filter(a => {
+        if (!a.regions || a.regions.length === 0 || a.regions.includes('All India')) {
+          return true;
+        }
+        if (state && a.regions.some(r => r.toLowerCase() === state.toLowerCase())) {
+          return true;
+        }
+        if (city && a.regions.some(r => r.toLowerCase() === city.toLowerCase())) {
+          return true;
+        }
+        return false;
+      });
+
+      if (regionMatches.length > 0) {
+        // Sort by priority descending
+        regionMatches.sort((a, b) => (b.priority || 0) - (a.priority || 0));
+        matchedVendorIds = regionMatches.map(m => m.vendor_id?._id || m.vendor_id).filter(Boolean);
+      } else {
+        // Fallback: If no vendor matches specific region, include "All India" or all active pre-selected vendors
+        matchedVendorIds = activeAssignments.map(m => m.vendor_id?._id || m.vendor_id).filter(Boolean);
+      }
+    }
+
+    // 4. Secondary fallback: if Admin hasn't manually mapped vendors yet, match active BusinessProfiles that list this stone
+    if (matchedVendorIds.length === 0) {
+      const query = {
+        status: 'active',
+        $or: [
+          { granite_colors: stone._id },
+          { 'custom_stone_varieties.name': { $regex: new RegExp(`^${stone.name}$`, 'i') } },
+          { business_type: { $in: stone.default_categories || ['manufacturer', 'quarry_owner', 'trader'] } }
+        ]
+      };
+      if (state) {
+        query['address.state'] = { $regex: new RegExp(`^${state}$`, 'i') };
+      }
+      const vendorProfiles = await BusinessProfile.find(query).limit(10).select('_id');
+      matchedVendorIds = vendorProfiles.map(v => v._id);
+    }
+
+    const primaryVendorId = matchedVendorIds.length > 0 ? matchedVendorIds[0] : null;
+    const resolvedSubject = subject || `Requirement for ${stone.name} (${quantity || ''} ${unit || 'Sq Ft'})`;
+    const resolvedInquiryNumber = `INQ-GLY-${Date.now().toString().slice(-6)}`;
+
+    // 5. Create the Master Inquiry record with all recipient vendors pre-assigned
+    const recipientsList = matchedVendorIds.map(vId => ({
+      manufacturer_id: vId,
+      delivery_status: 'delivered'
+    }));
+
+    const inquiry = await Inquiry.create({
+      senderId: req.user.id,
+      vendorId: primaryVendorId,
+      businessId: primaryVendorId,
+      inquiry_number: resolvedInquiryNumber,
+      category: 'Granite & Natural Stone',
+      supplierType: 'manufacturer',
+      subject: resolvedSubject,
+      message: message || `Direct inquiry from Gallery for stone variety: ${stone.name}`,
+      requirements: requirements || `Stone: ${stone.name}. Origin: ${stone.origin || 'India'}. Specs: ${thickness || 'Standard'} / ${finish || 'Polished'}`,
+      quantity: quantity ? Number(quantity) : undefined,
+      unit: unit || 'sq ft',
+      thickness: thickness || undefined,
+      size: size || undefined,
+      finish: finish || undefined,
+      grade: grade || undefined,
+      color: stone.name,
+      color_requirements: stone.name,
+      deliveryLocation: deliveryLocation || undefined,
+      delivery_location: state ? `${city ? city + ', ' : ''}${state}` : undefined,
+      attachments: attachments || [],
+      contactInfo: contactInfo || {
+        name: req.user.name,
+        email: req.user.email,
+        mobile: req.user.mobile
+      },
+      assigned_manufacturers: matchedVendorIds,
+      recipients: recipientsList,
+      status: 'pending'
+    });
+
+    return res.status(201).json({
+      success: true,
+      message: `Inquiry submitted successfully. Routed directly to ${matchedVendorIds.length} verified vendors.`,
+      inquiry: {
+        _id: inquiry._id,
+        inquiry_number: inquiry.inquiry_number,
+        stone_name: stone.name,
+        dispatched_vendor_count: matchedVendorIds.length,
+        deliveryLocation: inquiry.deliveryLocation,
+        status: inquiry.status,
+        createdAt: inquiry.createdAt
+      }
+    });
   } catch (err) {
     next(err);
   }

@@ -1212,8 +1212,24 @@ router.get('/gallery-colors', async (req, res) => {
       filter.status = status;
     }
 
-    const colors = await GraniteColor.find(filter).sort({ sort_order: 1, createdAt: -1 });
+    const colors = await GraniteColor.find(filter)
+      .populate('assigned_vendors.vendor_id', 'business_name category address contact_phone')
+      .sort({ sort_order: 1, createdAt: -1 });
     return successResponse(res, 'Gallery stone colors retrieved', colors);
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+// GET /api/admin/super/gallery-colors/vendor-candidates
+// Returns registered verified vendors (manufacturers, quarries, traders, showrooms) eligible to be assigned
+router.get('/gallery-colors/vendor-candidates', async (req, res) => {
+  try {
+    const vendors = await BusinessProfile.find({ status: 'active' })
+      .select('business_name category address contact_phone email business_type is_verified')
+      .sort({ business_name: 1 })
+      .lean();
+    return successResponse(res, 'Vendor candidates retrieved', vendors);
   } catch (err) {
     return errorResponse(res, err.message, err, 500);
   }
@@ -1222,7 +1238,16 @@ router.get('/gallery-colors', async (req, res) => {
 // POST /api/admin/super/gallery-colors
 router.post('/gallery-colors', async (req, res) => {
   try {
-    const { name, image, color_group, origin, description, status = 'active', sort_order = 0 } = req.body;
+    const {
+      name,
+      image,
+      color_group,
+      origin,
+      description,
+      status = 'active',
+      sort_order = 0,
+      assigned_vendors = []
+    } = req.body;
     if (!name || !name.trim()) {
       return errorResponse(res, 'Stone color name is required', null, 400);
     }
@@ -1246,10 +1271,12 @@ router.post('/gallery-colors', async (req, res) => {
       origin: origin || 'India',
       description,
       status,
-      sort_order: Number(sort_order) || 0
+      sort_order: Number(sort_order) || 0,
+      assigned_vendors: Array.isArray(assigned_vendors) ? assigned_vendors : []
     });
 
-    return successResponse(res, 'Stone color added to gallery successfully', color, 201);
+    const populatedColor = await GraniteColor.findById(color._id).populate('assigned_vendors.vendor_id', 'business_name category address');
+    return successResponse(res, 'Stone color added to gallery successfully', populatedColor, 201);
   } catch (err) {
     return errorResponse(res, err.message, err, 500);
   }
@@ -1259,7 +1286,16 @@ router.post('/gallery-colors', async (req, res) => {
 router.put('/gallery-colors/:id', async (req, res) => {
   try {
     const { id } = req.params;
-    const { name, image, color_group, origin, description, status, sort_order } = req.body;
+    const {
+      name,
+      image,
+      color_group,
+      origin,
+      description,
+      status,
+      sort_order,
+      assigned_vendors
+    } = req.body;
 
     const color = await GraniteColor.findById(id);
     if (!color) {
@@ -1279,7 +1315,6 @@ router.put('/gallery-colors/:id', async (req, res) => {
     }
 
     if (image) {
-      // Process base64 image if uploaded as data URI
       color.image = await processBase64Image(image, 'gallery-color', 'gallery-colors');
     }
     if (color_group !== undefined) color.color_group = color_group;
@@ -1287,9 +1322,13 @@ router.put('/gallery-colors/:id', async (req, res) => {
     if (description !== undefined) color.description = description;
     if (status) color.status = status;
     if (sort_order !== undefined) color.sort_order = Number(sort_order);
+    if (assigned_vendors !== undefined && Array.isArray(assigned_vendors)) {
+      color.assigned_vendors = assigned_vendors;
+    }
 
     await color.save();
-    return successResponse(res, 'Stone color updated successfully', color);
+    const updatedColor = await GraniteColor.findById(color._id).populate('assigned_vendors.vendor_id', 'business_name category address');
+    return successResponse(res, 'Stone color updated successfully', updatedColor);
   } catch (err) {
     return errorResponse(res, err.message, err, 500);
   }

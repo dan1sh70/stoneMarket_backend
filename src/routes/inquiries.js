@@ -2,6 +2,7 @@ const express = require('express');
 const router = express.Router();
 const {
   submitInquiry,
+  submitGalleryDirectInquiry,
   getSentInquiries,
   getReceivedInquiries,
   getInquiryById,
@@ -16,6 +17,7 @@ const { inquirySchema } = require('../validations/inquiry.validation');
 // Note: Order matters to avoid /:id matching /sent, /received, etc.
 
 router.post('/', protect, validate(inquirySchema), submitInquiry);
+router.post('/gallery-direct', protect, submitGalleryDirectInquiry);
 router.get('/sent', protect, getSentInquiries);
 router.get('/received', protect, authorize('manufacturer', 'mining', 'showroom', 'trader'), getReceivedInquiries);
 
