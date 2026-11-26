@@ -15,6 +15,26 @@ const Activity = require('../models/Activity');
 const GraniteColor = require('../models/GraniteColor');
 const HomeBanner = require('../models/HomeBanner');
 const { successResponse, errorResponse } = require('../utils/apiResponse');
+const { uploadToR2, isR2Configured } = require('../services/r2StorageService');
+
+/**
+ * Helper to upload a base64 data URL to Cloudflare R2
+ * If value is a base64 string, converts & uploads to R2, returning the CDN URL.
+ * Otherwise returns the existing URL/string.
+ */
+const processBase64Image = async (dataString, prefix = 'img', folder = 'gallery') => {
+  if (!dataString || typeof dataString !== 'string') return dataString;
+  const matches = dataString.match(/^data:image\/([a-zA-Z0-9+]+);base64,(.+)$/);
+  if (!matches) {
+    return dataString;
+  }
+  const ext = matches[1] === 'jpeg' ? 'jpg' : matches[1];
+  const mimeType = `image/${ext}`;
+  const buffer = Buffer.from(matches[2], 'base64');
+  const filename = `${prefix}-${Date.now()}-${Math.random().toString(36).substring(2, 8)}.${ext}`;
+  const uploadResult = await uploadToR2(buffer, filename, mimeType, folder);
+  return uploadResult.url;
+};
 
 // All routes require Super Admin authentication
 router.use(protect);
@@ -1216,9 +1236,12 @@ router.post('/gallery-colors', async (req, res) => {
       return errorResponse(res, `A stone color named "${cleanName}" already exists.`, null, 409);
     }
 
+    // Process base64 image if uploaded directly as data URI
+    const processedImageUrl = await processBase64Image(image, 'gallery-color', 'gallery-colors');
+
     const color = await GraniteColor.create({
       name: cleanName,
-      image,
+      image: processedImageUrl,
       color_group: color_group || 'General',
       origin: origin || 'India',
       description,
@@ -1255,7 +1278,10 @@ router.put('/gallery-colors/:id', async (req, res) => {
       color.name = cleanName;
     }
 
-    if (image) color.image = image;
+    if (image) {
+      // Process base64 image if uploaded as data URI
+      color.image = await processBase64Image(image, 'gallery-color', 'gallery-colors');
+    }
     if (color_group !== undefined) color.color_group = color_group;
     if (origin !== undefined) color.origin = origin;
     if (description !== undefined) color.description = description;
@@ -1358,12 +1384,15 @@ router.post('/home-banners', async (req, res) => {
       return errorResponse(res, 'Banner image URL or uploaded file is required', null, 400);
     }
 
+    const processedImageUrl = await processBase64Image(image, 'banner-desktop', 'banners');
+    const processedMobileImage = mobile_image ? await processBase64Image(mobile_image, 'banner-mobile', 'banners') : undefined;
+
     const banner = await HomeBanner.create({
       title: title.trim(),
       subtitle: subtitle?.trim(),
       description: description?.trim(),
-      image,
-      mobile_image,
+      image: processedImageUrl,
+      mobile_image: processedMobileImage,
       button_text: button_text?.trim(),
       button_url: button_url?.trim(),
       target_type,
@@ -1410,8 +1439,12 @@ router.put('/home-banners/:id', async (req, res) => {
     if (title) banner.title = title.trim();
     if (subtitle !== undefined) banner.subtitle = subtitle?.trim();
     if (description !== undefined) banner.description = description?.trim();
-    if (image) banner.image = image;
-    if (mobile_image !== undefined) banner.mobile_image = mobile_image;
+    if (image) {
+      banner.image = await processBase64Image(image, 'banner-desktop', 'banners');
+    }
+    if (mobile_image !== undefined) {
+      banner.mobile_image = mobile_image ? await processBase64Image(mobile_image, 'banner-mobile', 'banners') : undefined;
+    }
     if (button_text !== undefined) banner.button_text = button_text?.trim();
     if (button_url !== undefined) banner.button_url = button_url?.trim();
     if (target_type) banner.target_type = target_type;
