@@ -500,6 +500,8 @@ async function getMachines(req, res) {
   }
 }
 
+const { resolveProductImages } = require('../services/imageUploadService');
+
 async function createMachine(req, res) {
   try {
     const userId = req.user.userId || req.user.id || req.user._id;
@@ -509,6 +511,10 @@ async function createMachine(req, res) {
     const generatedSku = req.body.sku || generateMachineSKU(req.body.category || 'gangsaw');
     const sellingPrice = req.body.selling_price !== undefined ? req.body.selling_price : req.body.price;
     const stockQty = req.body.available_stock !== undefined ? req.body.available_stock : (req.body.stock !== undefined ? req.body.stock : 1);
+
+    const uploadedImages = await resolveProductImages(req.files, req.body.images || req.body.image, 'products/machines');
+    const finalImages = uploadedImages.length > 0 ? uploadedImages : (req.body.images || []);
+    const coverImage = req.body.cover_image || finalImages[0] || null;
 
     const machineData = {
       ...req.body,
@@ -529,15 +535,11 @@ async function createMachine(req, res) {
       dispatch_location: req.body.dispatch_location || 'Rajsamand, Rajasthan',
       status: req.body.status || 'active',
       publishing_status: req.body.publishing_status || (req.body.status === 'draft' ? 'draft' : 'published'),
+      images: finalImages,
+      cover_image: coverImage,
       views_count: 0,
       inquiries_count: 0
     };
-
-    if (machineData.cover_image && (!machineData.images || machineData.images.length === 0)) {
-      machineData.images = [machineData.cover_image];
-    } else if (machineData.images && machineData.images.length > 0 && !machineData.cover_image) {
-      machineData.cover_image = machineData.images[0];
-    }
 
     const machine = await Product.create(machineData);
 

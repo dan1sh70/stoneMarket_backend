@@ -508,6 +508,8 @@ async function getPowders(req, res) {
   }
 }
 
+const { resolveProductImages } = require('../services/imageUploadService');
+
 async function createPowder(req, res) {
   try {
     const userId = req.user.userId || req.user.id || req.user._id;
@@ -517,6 +519,10 @@ async function createPowder(req, res) {
     const generatedSku = req.body.sku || generateMineralSKU(req.body.category || 'calcite');
     const sellingPrice = req.body.selling_price !== undefined ? req.body.selling_price : req.body.price;
     const stockQty = req.body.available_stock !== undefined ? req.body.available_stock : (req.body.stock !== undefined ? req.body.stock : 50);
+
+    const uploadedImages = await resolveProductImages(req.files, req.body.images || req.body.image, 'products/powder');
+    const finalImages = uploadedImages.length > 0 ? uploadedImages : (req.body.images || []);
+    const coverImage = req.body.cover_image || finalImages[0] || null;
 
     const powderData = {
       ...req.body,
@@ -536,15 +542,11 @@ async function createPowder(req, res) {
       dispatch_location: req.body.dispatch_location || 'Alwar, Rajasthan',
       status: req.body.status || 'active',
       publishing_status: req.body.publishing_status || (req.body.status === 'draft' ? 'draft' : 'published'),
+      images: finalImages,
+      cover_image: coverImage,
       views_count: 0,
       inquiries_count: 0
     };
-
-    if (powderData.cover_image && (!powderData.images || powderData.images.length === 0)) {
-      powderData.images = [powderData.cover_image];
-    } else if (powderData.images && powderData.images.length > 0 && !powderData.cover_image) {
-      powderData.cover_image = powderData.images[0];
-    }
 
     const powder = await Product.create(powderData);
 

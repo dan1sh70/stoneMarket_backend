@@ -500,6 +500,8 @@ async function getProducts(req, res) {
   }
 }
 
+const { resolveProductImages } = require('../services/imageUploadService');
+
 async function createProduct(req, res) {
   try {
     const userId = req.user.userId || req.user.id || req.user._id;
@@ -510,6 +512,10 @@ async function createProduct(req, res) {
 
     const sellingPrice = req.body.selling_price !== undefined ? req.body.selling_price : req.body.price;
     const stockQty = req.body.available_stock !== undefined ? req.body.available_stock : (req.body.stock !== undefined ? req.body.stock : 1);
+
+    const uploadedImages = await resolveProductImages(req.files, req.body.images || req.body.image, 'products/diamond_blades');
+    const finalImages = uploadedImages.length > 0 ? uploadedImages : (req.body.images || []);
+    const coverImage = req.body.cover_image || finalImages[0] || null;
 
     const productData = {
       ...req.body,
@@ -524,15 +530,11 @@ async function createProduct(req, res) {
       pricing_unit: req.body.pricing_unit || 'Per Piece',
       status: req.body.status || 'active',
       publishing_status: req.body.publishing_status || (req.body.status === 'draft' ? 'draft' : 'published'),
+      images: finalImages,
+      cover_image: coverImage,
       views_count: 0,
       inquiries_count: 0
     };
-
-    if (productData.cover_image && (!productData.images || productData.images.length === 0)) {
-      productData.images = [productData.cover_image];
-    } else if (productData.images && productData.images.length > 0 && !productData.cover_image) {
-      productData.cover_image = productData.images[0];
-    }
 
     const product = await Product.create(productData);
 

@@ -497,6 +497,8 @@ async function getProducts(req, res) {
   }
 }
 
+const { resolveProductImages } = require('../services/imageUploadService');
+
 async function createProduct(req, res) {
   try {
     const userId = req.user.userId || req.user.id || req.user._id;
@@ -507,6 +509,10 @@ async function createProduct(req, res) {
     const sku = body.sku || generateAbrasivesSKU(body.category);
     const priceVal = body.selling_price !== undefined ? body.selling_price : (body.price || 0);
     const stockVal = body.available_stock !== undefined ? body.available_stock : (body.stock || 0);
+
+    const uploadedImages = await resolveProductImages(req.files, body.images || body.image, 'products/abrasives');
+    const finalImages = uploadedImages.length > 0 ? uploadedImages : (body.images || []);
+    const coverImage = body.cover_image || finalImages[0] || null;
 
     const product = new Product({
       vendorId: profile._id,
@@ -527,8 +533,8 @@ async function createProduct(req, res) {
       stock: stockVal,
       stock_unit: body.stock_unit || 'Pieces',
       availability_status: body.availability_status || (stockVal > 0 ? 'In Stock' : 'Out of Stock'),
-      images: body.images || [],
-      cover_image: body.cover_image || body.images?.[0] || null,
+      images: finalImages,
+      cover_image: coverImage,
       description: body.description || '',
       short_description: body.short_description || '',
       target_areas: body.target_areas || [],
