@@ -3,6 +3,7 @@ const Vendor = require('../models/Vendor');
 const Inquiry = require('../models/Inquiry');
 const ProductInterest = require('../models/ProductInterest');
 const { successResponse, errorResponse } = require('../utils/apiResponse');
+const { resolveProductImages } = require('../services/imageUploadService');
 
 // @desc    Add new product
 // @route   POST /api/v1/products
@@ -12,9 +13,15 @@ exports.createProduct = async (req, res, next) => {
     const vendor = await Vendor.findOne({ userId: req.user.id });
     if (!vendor) return res.status(400).json({ message: 'Please create a vendor profile first' });
 
+    const productData = { ...req.body };
+    const uploadedImages = await resolveProductImages(req.files, req.body.images || req.body.image, 'products/general');
+    if (uploadedImages.length > 0) {
+      productData.images = uploadedImages;
+    }
+
     const product = await Product.create({
       vendorId: vendor._id,
-      ...req.body
+      ...productData
     });
     res.status(201).json(product);
   } catch (err) {

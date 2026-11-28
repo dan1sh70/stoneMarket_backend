@@ -763,6 +763,8 @@ exports.getProducts = async (req, res, next) => {
   }
 };
 
+const { resolveProductImages } = require('../services/imageUploadService');
+
 exports.createProduct = async (req, res, next) => {
   try {
     const profile = await getMiningProfile(req.user.id);
@@ -809,14 +811,8 @@ exports.createProduct = async (req, res, next) => {
       min_order_quantity = 1
     } = req.body;
 
-    // Handle Uploaded Images
-    let images = [];
-    if (req.files && req.files.length > 0) {
-      images = req.files.map(f => f.path || f.location);
-    } else if (req.body.images && Array.isArray(req.body.images)) {
-      images = req.body.images;
-    }
-
+    // Handle Uploaded Images (Multipart, base64 or CDN URLs)
+    const images = await resolveProductImages(req.files, req.body.images || req.body.image, 'products/mining');
     const cover_image = images[0] || req.body.cover_image || null;
 
     // Volume calculation for block dimensions
@@ -1037,11 +1033,19 @@ exports.uploadProductImages = async (req, res, next) => {
     const product = await Product.findOne({ _id: req.params.id, businessProfileId: profile._id });
     if (!product) return errorResponse(res, 'Product not found', null, 404);
 
-    if (!req.files || req.files.length === 0) {
+    const candidates = [];
+    if (req.files && req.files.length > 0) candidates.push(...req.files);
+    if (req.body.image) candidates.push(req.body.image);
+    if (req.body.images && Array.isArray(req.body.images)) candidates.push(...req.body.images);
+    if (req.body.url) candidates.push(req.body.url);
+    if (req.body.urls && Array.isArray(req.body.urls)) candidates.push(...req.body.urls);
+
+    const newImages = await resolveProductImages(req.files, candidates, 'products/mining');
+
+    if (!newImages || newImages.length === 0) {
       return errorResponse(res, 'No image files uploaded', null, 400);
     }
 
-    const newImages = req.files.map(f => f.path || f.location);
     if ((product.images.length + newImages.length) > 5) {
       return errorResponse(res, 'Maximum 5 images allowed per product', null, 400);
     }

@@ -795,6 +795,8 @@ exports.getProducts = async (req, res, next) => {
   }
 };
 
+const { resolveProductImages } = require('../services/imageUploadService');
+
 exports.createProduct = async (req, res, next) => {
   try {
     const profile = await getManufacturerProfile(req.user.id);
@@ -804,12 +806,13 @@ exports.createProduct = async (req, res, next) => {
     productData.vendorId = profile._id;
     productData.businessProfileId = profile._id;
 
-    // Handle files if uploaded via multipart
-    if (req.files && req.files.length > 0) {
-      productData.images = req.files.map(f => f.location || `data:${f.mimetype};base64,${f.buffer.toString('base64')}`);
-      if (!productData.cover_image && productData.images.length > 0) {
-        productData.cover_image = productData.images[0];
-      }
+    // Handle files if uploaded via multipart OR base64/URL strings in body
+    const uploadedImages = await resolveProductImages(req.files, req.body.images || req.body.image, 'products/manufacturer');
+    if (uploadedImages.length > 0) {
+      productData.images = uploadedImages;
+    }
+    if (!productData.cover_image && productData.images && productData.images.length > 0) {
+      productData.cover_image = productData.images[0];
     }
 
     if (productData.publishing_status === 'published') {
@@ -920,14 +923,14 @@ exports.uploadProductImages = async (req, res, next) => {
     });
     if (!product) return errorResponse(res, 'Product not found', null, 404);
 
-    let newImages = [];
-    if (req.files && req.files.length > 0) {
-      newImages = req.files.map(f => f.location || `data:${f.mimetype};base64,${f.buffer.toString('base64')}`);
-    } else if (req.body.url) {
-      newImages = [req.body.url];
-    } else if (req.body.urls && Array.isArray(req.body.urls)) {
-      newImages = req.body.urls;
-    }
+    const candidates = [];
+    if (req.files && req.files.length > 0) candidates.push(...req.files);
+    if (req.body.image) candidates.push(req.body.image);
+    if (req.body.images && Array.isArray(req.body.images)) candidates.push(...req.body.images);
+    if (req.body.url) candidates.push(req.body.url);
+    if (req.body.urls && Array.isArray(req.body.urls)) candidates.push(...req.body.urls);
+
+    const newImages = await resolveProductImages(req.files, candidates, 'products/manufacturer');
 
     if (newImages.length === 0) {
       return errorResponse(res, 'No image file or URL provided', null, 400);

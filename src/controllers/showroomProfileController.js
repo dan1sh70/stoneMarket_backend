@@ -764,6 +764,8 @@ exports.getProducts = async (req, res, next) => {
   }
 };
 
+const { resolveProductImages } = require('../services/imageUploadService');
+
 exports.createProduct = async (req, res, next) => {
   try {
     const profile = await getShowroomProfile(req.user.id);
@@ -781,6 +783,11 @@ exports.createProduct = async (req, res, next) => {
 
     let availStatus = body.availability_status || (isOut ? 'Out of Stock' : (isLow ? 'Limited Stock' : 'In Stock'));
 
+    // Resolve uploaded images via multipart, base64 or CDN URLs
+    const uploadedImages = await resolveProductImages(req.files, body.images || body.image, 'products/showroom');
+    const finalImages = uploadedImages.length > 0 ? uploadedImages : (body.images || []);
+    const coverImage = body.cover_image || finalImages[0] || null;
+
     const product = new Product({
       vendorId: profile._id,
       businessProfileId: profile._id,
@@ -797,8 +804,8 @@ exports.createProduct = async (req, res, next) => {
       description: body.description || body.short_description,
       product_origin: body.product_origin || body.country_of_origin || 'India',
       country_of_origin: body.country_of_origin || 'India',
-      images: body.images || [],
-      cover_image: body.cover_image || body.images?.[0] || null,
+      images: finalImages,
+      cover_image: coverImage,
       pattern: body.pattern || 'Plain / Solid',
       finish: body.finish || 'Polished',
       size: body.size,
@@ -1150,14 +1157,14 @@ exports.uploadProductImages = async (req, res, next) => {
 
     if (!product) return errorResponse(res, 'Product not found', 404);
 
-    const uploadedUrls = [];
-    if (req.files && req.files.length) {
-      req.files.forEach(file => {
-        uploadedUrls.push(`/uploads/products/${file.filename}`);
-      });
-    } else if (req.body.image_url) {
-      uploadedUrls.push(req.body.image_url);
-    }
+    const candidates = [];
+    if (req.files && req.files.length) candidates.push(...req.files);
+    if (req.body.image) candidates.push(req.body.image);
+    if (req.body.images && Array.isArray(req.body.images)) candidates.push(...req.body.images);
+    if (req.body.image_url) candidates.push(req.body.image_url);
+    if (req.body.url) candidates.push(req.body.url);
+
+    const uploadedUrls = await resolveProductImages(req.files, candidates, 'products/showroom');
 
     if (!uploadedUrls.length) {
       return errorResponse(res, 'No product images uploaded', 400);
