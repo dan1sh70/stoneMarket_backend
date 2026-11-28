@@ -1217,13 +1217,30 @@ router.post('/activities', async (req, res) => {
       finalSlug = `${finalSlug}-${Date.now().toString().slice(-4)}`;
     }
 
+    let uploadedImage = image || '';
+    if (image && image.startsWith('data:image')) {
+      uploadedImage = await processBase64Image(image, `activities/${Date.now()}`);
+    }
+
+    let uploadedGallery = [];
+    if (Array.isArray(gallery_images)) {
+      uploadedGallery = await Promise.all(
+        gallery_images.map(async (img, idx) => {
+          if (img && img.startsWith('data:image')) {
+            return await processBase64Image(img, `activities/gallery_${Date.now()}_${idx}`);
+          }
+          return img;
+        })
+      );
+    }
+
     const newActivity = await Activity.create({
       title,
       slug: finalSlug,
       description,
       content,
-      image,
-      gallery_images: Array.isArray(gallery_images) ? gallery_images : [],
+      image: uploadedImage,
+      gallery_images: uploadedGallery,
       type,
       category,
       tags: Array.isArray(tags) ? tags : (typeof tags === 'string' ? tags.split(',').map(t => t.trim()).filter(Boolean) : []),
@@ -1273,8 +1290,26 @@ router.put('/activities/:id', async (req, res) => {
     if (title) activity.title = title;
     if (description !== undefined) activity.description = description;
     if (content !== undefined) activity.content = content;
-    if (image !== undefined) activity.image = image;
-    if (gallery_images !== undefined) activity.gallery_images = Array.isArray(gallery_images) ? gallery_images : [];
+
+    if (image !== undefined) {
+      if (image && image.startsWith('data:image')) {
+        activity.image = await processBase64Image(image, `activities/${Date.now()}`);
+      } else {
+        activity.image = image;
+      }
+    }
+
+    if (gallery_images !== undefined && Array.isArray(gallery_images)) {
+      activity.gallery_images = await Promise.all(
+        gallery_images.map(async (img, idx) => {
+          if (img && img.startsWith('data:image')) {
+            return await processBase64Image(img, `activities/gallery_${Date.now()}_${idx}`);
+          }
+          return img;
+        })
+      );
+    }
+
     if (type) activity.type = type;
     if (category) activity.category = category;
     if (tags !== undefined) {
