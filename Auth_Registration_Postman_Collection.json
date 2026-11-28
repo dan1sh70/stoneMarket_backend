@@ -39,9 +39,402 @@
       "key": "session_id",
       "value": "mfg_sess_mobile_01",
       "type": "string"
+    },
+    {
+      "key": "category_id",
+      "value": "6b0aecfcbad34790154a8f4d",
+      "type": "string"
     }
   ],
   "item": [
+    {
+      "name": "Super Admin - Product Categories Management (Mining, Manufacturer, Showroom, Trader)",
+      "description": "Comprehensive CRUD endpoints for pre-defining and managing product categories across Mining, Manufacturer, Showroom, and Trader business segments.",
+      "item": [
+        {
+          "name": "List All Categories (Grouped by Segment)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/super/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "super",
+                "categories"
+              ]
+            },
+            "description": "Returns grouped categories across all segments: miningCategories, manufacturerCategories, showroomCategories, traderCategories, serviceCategories, mainCategories."
+          }
+        },
+        {
+          "name": "List Mining Categories (Filtered by Type)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/super/categories?type=mining",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "super",
+                "categories"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "mining"
+                }
+              ]
+            },
+            "description": "Fetches active and inactive Mining categories (quarries, raw blocks)."
+          }
+        },
+        {
+          "name": "List Manufacturer Categories (Filtered by Type)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/super/categories?type=manufacturer",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "super",
+                "categories"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "manufacturer"
+                }
+              ]
+            },
+            "description": "Fetches active and inactive Manufacturer categories (processing units, gangsaw slabs, tiles)."
+          }
+        },
+        {
+          "name": "List Showroom Product Types (Filtered by Type)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/super/categories?type=showroom",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "super",
+                "categories"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "showroom"
+                }
+              ]
+            },
+            "description": "Fetches active and inactive Showroom product types / categories (galleries, counters, displays)."
+          }
+        },
+        {
+          "name": "List Trader Categories (Filtered by Type)",
+          "request": {
+            "method": "GET",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/super/categories?type=trader",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "super",
+                "categories"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "trader"
+                }
+              ]
+            },
+            "description": "Fetches active and inactive Trader categories (bulk trading, merchant supply, export)."
+          }
+        },
+        {
+          "name": "Create Category (Mining)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Onyx & Exotic Quartzite Mining\",\n  \"slug\": \"onyx-exotic-quartzite-mining\",\n  \"description\": \"Translucent onyx and crystal quartzite rough blocks quarried from specialized deposits.\",\n  \"type\": \"mining\",\n  \"sort_order\": 8,\n  \"status\": \"active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/super/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "super",
+                "categories"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Category (Manufacturer)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"CNC 3D Wall Cladding & Jali Carving\",\n  \"slug\": \"cnc-3d-wall-cladding-jali\",\n  \"description\": \"Architectural 3D stone murals, CNC waterjet inlays, and customized marble screens.\",\n  \"type\": \"manufacturer\",\n  \"sort_order\": 7,\n  \"status\": \"active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/super/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "super",
+                "categories"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Category (Showroom)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Porcelain & Sintered Stone Gallery\",\n  \"slug\": \"porcelain-sintered-stone-gallery\",\n  \"description\": \"Large format sintered stone and porcelain slab studio with bookmatched patterns.\",\n  \"type\": \"showroom\",\n  \"sort_order\": 6,\n  \"status\": \"active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/super/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "super",
+                "categories"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Create Category (Trader)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Infrastructure & Paving Project Sourcing\",\n  \"slug\": \"infrastructure-paving-project-sourcing\",\n  \"description\": \"Bulk supply partner for highways, airports, smart city paving, and government contracts.\",\n  \"type\": \"trader\",\n  \"sort_order\": 6,\n  \"status\": \"active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/super/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "super",
+                "categories"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Update Category by ID",
+          "request": {
+            "method": "PUT",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Granite Quarrying & Rough Blocks (Updated)\",\n  \"slug\": \"granite-quarrying-blocks\",\n  \"description\": \"Updated description for premier rough and gangsaw granite blocks.\",\n  \"type\": \"mining\",\n  \"sort_order\": 1,\n  \"status\": \"active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/super/categories/{{category_id}}",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "super",
+                "categories",
+                "{{category_id}}"
+              ]
+            }
+          }
+        },
+        {
+          "name": "Delete Category by ID",
+          "request": {
+            "method": "DELETE",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              }
+            ],
+            "url": {
+              "raw": "{{baseUrl}}/api/admin/super/categories/{{category_id}}?type=mining",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "admin",
+                "super",
+                "categories",
+                "{{category_id}}"
+              ],
+              "query": [
+                {
+                  "key": "type",
+                  "value": "mining"
+                }
+              ]
+            }
+          }
+        }
+      ]
+    },
     {
       "name": "Authentication",
       "item": [
@@ -1239,6 +1632,78 @@
                 "areas"
               ]
             }
+          }
+        },
+        {
+          "name": "Get Public Mining Categories",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/mining/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "mining",
+                "categories"
+              ]
+            },
+            "description": "Returns all active mining categories available for vendor selection during product upload."
+          }
+        },
+        {
+          "name": "Get Public Manufacturer Categories",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/manufacturers/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "manufacturers",
+                "categories"
+              ]
+            },
+            "description": "Returns all active manufacturer categories available for vendor selection during product upload."
+          }
+        },
+        {
+          "name": "Get Public Showroom Categories / Product Types",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/showrooms/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "showrooms",
+                "categories"
+              ]
+            },
+            "description": "Returns all active showroom categories available for vendor selection during product upload."
+          }
+        },
+        {
+          "name": "Get Public Trader Categories",
+          "request": {
+            "method": "GET",
+            "url": {
+              "raw": "{{baseUrl}}/api/traders/categories",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "traders",
+                "categories"
+              ]
+            },
+            "description": "Returns all active trader categories available for vendor selection during product upload."
           }
         }
       ]
@@ -4814,7 +5279,7 @@
                 },
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Black Galaxy Premium Gangsaw Slab\",\n  \"material\": \"Granite\",\n  \"description\": \"Deep black granite with golden bronze specks for luxury interiors and export.\",\n  \"images\": [\n    \"https://images.unsplash.com/photo-1590402494682-cd3fb53b1f70?auto=format&fit=crop&w=800&q=80\",\n    \"https://images.unsplash.com/photo-1590402494587-44b71d7772f6?auto=format&fit=crop&w=800&q=80\"\n  ],\n  \"cover_image\": \"https://images.unsplash.com/photo-1590402494682-cd3fb53b1f70?auto=format&fit=crop&w=800&q=80\",\n  \"pattern\": \"Speckled Golden Flecks\",\n  \"finish\": \"High Gloss Line Polished\",\n  \"size\": \"10ft x 6ft (Gangsaw)\",\n  \"thickness\": \"20mm\",\n  \"quality\": \"Premium First Choice\",\n  \"approx_weight\": \"75 kg/sq.m\",\n  \"country_of_origin\": \"India\",\n  \"applications\": [\n    \"Countertops\",\n    \"Flooring\",\n    \"Wall Cladding\"\n  ],\n  \"selling_price\": 185,\n  \"pricing_unit\": \"Sq.ft\",\n  \"quantity\": 25000,\n  \"quantity_unit\": \"Sq.ft\",\n  \"available_stock\": 12000,\n  \"stock_unit\": \"Sq.ft\",\n  \"availability_status\": \"in_stock\",\n  \"target_publishing\": {\n    \"states\": [\n      \"Rajasthan\",\n      \"Gujarat\",\n      \"Maharashtra\",\n      \"Karnataka\"\n    ],\n    \"districts\": [\n      \"Jaipur\",\n      \"Kishangarh\",\n      \"Ahmedabad\",\n      \"Mumbai\"\n    ],\n    \"categories\": [\n      \"Granite Manufacturer\",\n      \"Showroom\"\n    ]\n  },\n  \"publishing_status\": \"draft\"\n}",
+                  "raw": "{\n  \"name\": \"Black Galaxy Premium Gangsaw Slab\",\n  \"material\": \"Granite\",\n  \"description\": \"Deep black granite with golden bronze specks for luxury interiors and export.\",\n  \"images\": [\n    \"https://images.unsplash.com/photo-1590402494682-cd3fb53b1f70?auto=format&fit=crop&w=800&q=80\",\n    \"https://images.unsplash.com/photo-1590402494587-44b71d7772f6?auto=format&fit=crop&w=800&q=80\"\n  ],\n  \"cover_image\": \"https://images.unsplash.com/photo-1590402494682-cd3fb53b1f70?auto=format&fit=crop&w=800&q=80\",\n  \"pattern\": \"Speckled Golden Flecks\",\n  \"finish\": \"High Gloss Line Polished\",\n  \"size\": \"10ft x 6ft (Gangsaw)\",\n  \"thickness\": \"20mm\",\n  \"quality\": \"Premium First Choice\",\n  \"approx_weight\": \"75 kg/sq.m\",\n  \"country_of_origin\": \"India\",\n  \"applications\": [\n    \"Countertops\",\n    \"Flooring\",\n    \"Wall Cladding\"\n  ],\n  \"selling_price\": 185,\n  \"pricing_unit\": \"Sq.ft\",\n  \"quantity\": 25000,\n  \"quantity_unit\": \"Sq.ft\",\n  \"available_stock\": 12000,\n  \"stock_unit\": \"Sq.ft\",\n  \"availability_status\": \"in_stock\",\n  \"target_publishing\": {\n    \"states\": [\n      \"Rajasthan\",\n      \"Gujarat\",\n      \"Maharashtra\",\n      \"Karnataka\"\n    ],\n    \"districts\": [\n      \"Jaipur\",\n      \"Kishangarh\",\n      \"Ahmedabad\",\n      \"Mumbai\"\n    ],\n    \"categories\": [\n      \"Granite Manufacturer\",\n      \"Showroom\"\n    ]\n  },\n  \"publishing_status\": \"draft\",\n  \"category\": \"Granite Slabs & Tiles Processing\",\n  \"category_slug\": \"granite-slabs-tiles\",\n  \"categories\": [\n    \"Granite Slabs & Tiles Processing\",\n    \"Processing Factories\"\n  ]\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -15196,7 +15661,7 @@
                 "description": "Create raw block with 4-step wizard attributes, dynamic dimensions, and automated CBM volume calculation.",
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Rajasthan Black Raw Granite Block #01\",\n  \"color_name\": \"Rajasthan Black\",\n  \"material\": \"Granite\",\n  \"description\": \"Uniform textured block cut using wire saw. Gangsaw size block.\",\n  \"price\": 45000,\n  \"pricing_unit\": \"CU.MTR\",\n  \"block_dimensions\": {\n    \"length\": 10,\n    \"width\": 5,\n    \"height\": 5,\n    \"dimension_unit\": \"FEET\"\n  },\n  \"additional_sizes\": [\n    {\n      \"length\": 12,\n      \"width\": 6,\n      \"height\": 5,\n      \"dimension_unit\": \"FEET\"\n    }\n  ],\n  \"finish\": \"Natural Block\",\n  \"quality\": \"Export Grade\",\n  \"pattern\": \"Natural Pattern\",\n  \"available_stock\": 40,\n  \"stock_unit\": \"BLOCK\",\n  \"weight\": 22,\n  \"weight_unit\": \"TON\",\n  \"country_of_origin\": \"India\",\n  \"min_order_quantity\": 1,\n  \"target_publishing\": {\n    \"states\": [\n      \"Rajasthan\",\n      \"Gujarat\"\n    ],\n    \"districts\": [\n      \"Jalore\",\n      \"Udaipur\"\n    ],\n    \"categories\": [\n      \"Raw Stone Blocks\",\n      \"Granite Blocks\"\n    ]\n  },\n  \"categories\": [\n    \"Raw Stone Blocks\",\n    \"Granite Blocks\",\n    \"Mining\"\n  ]\n}",
+                  "raw": "{\n  \"name\": \"Rajasthan Black Raw Granite Block #01\",\n  \"color_name\": \"Rajasthan Black\",\n  \"material\": \"Granite\",\n  \"description\": \"Uniform textured block cut using wire saw. Gangsaw size block.\",\n  \"price\": 45000,\n  \"pricing_unit\": \"CU.MTR\",\n  \"block_dimensions\": {\n    \"length\": 10,\n    \"width\": 5,\n    \"height\": 5,\n    \"dimension_unit\": \"FEET\"\n  },\n  \"additional_sizes\": [\n    {\n      \"length\": 12,\n      \"width\": 6,\n      \"height\": 5,\n      \"dimension_unit\": \"FEET\"\n    }\n  ],\n  \"finish\": \"Natural Block\",\n  \"quality\": \"Export Grade\",\n  \"pattern\": \"Natural Pattern\",\n  \"available_stock\": 40,\n  \"stock_unit\": \"BLOCK\",\n  \"weight\": 22,\n  \"weight_unit\": \"TON\",\n  \"country_of_origin\": \"India\",\n  \"min_order_quantity\": 1,\n  \"target_publishing\": {\n    \"states\": [\n      \"Rajasthan\",\n      \"Gujarat\"\n    ],\n    \"districts\": [\n      \"Jalore\",\n      \"Udaipur\"\n    ],\n    \"categories\": [\n      \"Raw Stone Blocks\",\n      \"Granite Blocks\"\n    ]\n  },\n  \"categories\": [\n    \"Granite Quarrying & Blocks\",\n    \"Rough Blocks\",\n    \"Mining\"\n  ],\n  \"category\": \"Granite Quarrying & Blocks\",\n  \"category_slug\": \"granite-quarrying-blocks\"\n}",
                   "options": {
                     "raw": {
                       "language": "json"
@@ -16318,7 +16783,7 @@
                 ],
                 "body": {
                   "mode": "raw",
-                  "raw": "{\n  \"name\": \"Alaska White Granite Slabs\",\n  \"material\": \"Granite\",\n  \"short_description\": \"Exquisite Alaska White Granite polished slabs for luxury interiors and kitchen islands.\",\n  \"description\": \"Premium grade Alaska White Granite with crystalline quartz patterns.\",\n  \"product_origin\": \"Rajasthan, India\",\n  \"images\": [\n    \"https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80\"\n  ],\n  \"cover_image\": \"https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80\",\n  \"pattern\": \"Natural Pattern\",\n  \"finish\": \"High Gloss Polished\",\n  \"size\": \"10 × 6 ft\",\n  \"thickness\": \"20 mm\",\n  \"quality\": \"Premium\",\n  \"application\": \"Flooring, Countertops, Wall Cladding\",\n  \"approx_weight\": \"75 Kg / Sq.m\",\n  \"country_of_origin\": \"India\",\n  \"selling_price\": 210,\n  \"pricing_unit\": \"Per Sq.ft\",\n  \"quantity\": 5000,\n  \"quantity_unit\": \"Sq.ft\",\n  \"available_stock\": 5000,\n  \"stock_unit\": \"Sq.ft\",\n  \"availability_status\": \"In Stock\",\n  \"low_stock_threshold\": 200,\n  \"target_publishing\": {\n    \"states\": [\n      \"Rajasthan\",\n      \"Delhi NCR\",\n      \"Maharashtra\",\n      \"Gujarat\"\n    ],\n    \"districts\": [\n      \"All India\"\n    ],\n    \"categories\": [\n      \"Manufacturer\",\n      \"Showroom\",\n      \"Customer\",\n      \"Trader\"\n    ]\n  },\n  \"status\": \"active\",\n  \"publishing_status\": \"published\"\n}"
+                  "raw": "{\n  \"name\": \"Alaska White Granite Slabs\",\n  \"material\": \"Granite\",\n  \"short_description\": \"Exquisite Alaska White Granite polished slabs for luxury interiors and kitchen islands.\",\n  \"description\": \"Premium grade Alaska White Granite with crystalline quartz patterns.\",\n  \"product_origin\": \"Rajasthan, India\",\n  \"images\": [\n    \"https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80\"\n  ],\n  \"cover_image\": \"https://images.unsplash.com/photo-1600585154340-be6161a56a0c?auto=format&fit=crop&w=800&q=80\",\n  \"pattern\": \"Natural Pattern\",\n  \"finish\": \"High Gloss Polished\",\n  \"size\": \"10 × 6 ft\",\n  \"thickness\": \"20 mm\",\n  \"quality\": \"Premium\",\n  \"application\": \"Flooring, Countertops, Wall Cladding\",\n  \"approx_weight\": \"75 Kg / Sq.m\",\n  \"country_of_origin\": \"India\",\n  \"selling_price\": 210,\n  \"pricing_unit\": \"Per Sq.ft\",\n  \"quantity\": 5000,\n  \"quantity_unit\": \"Sq.ft\",\n  \"available_stock\": 5000,\n  \"stock_unit\": \"Sq.ft\",\n  \"availability_status\": \"In Stock\",\n  \"low_stock_threshold\": 200,\n  \"target_publishing\": {\n    \"states\": [\n      \"Rajasthan\",\n      \"Delhi NCR\",\n      \"Maharashtra\",\n      \"Gujarat\"\n    ],\n    \"districts\": [\n      \"All India\"\n    ],\n    \"categories\": [\n      \"Manufacturer\",\n      \"Showroom\",\n      \"Customer\",\n      \"Trader\"\n    ]\n  },\n  \"status\": \"active\",\n  \"publishing_status\": \"published\",\n  \"category\": \"Premium Granite Display Center\",\n  \"category_slug\": \"premium-granite-display\",\n  \"categories\": [\n    \"Premium Granite Display Center\",\n    \"Godown & Showrooms\"\n  ]\n}"
                 },
                 "url": {
                   "raw": "{{baseUrl}}/api/showroom/products",
@@ -29698,6 +30163,164 @@
               ]
             },
             "description": "Check status of an existing deletion request by identifier or reference ID."
+          }
+        }
+      ]
+    },
+    {
+      "name": "Product Upload with Categories Attached (Mining, Manufacturer, Showroom, Trader)",
+      "description": "End-to-end endpoints demonstrating product upload with pre-defined admin categories (category name, slug, and categories array) attached.",
+      "item": [
+        {
+          "name": "1. Upload Product - Mining (Category Attached)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Black Galaxy Quarry Rough Block #01\",\n  \"color_name\": \"Black Galaxy\",\n  \"material\": \"Granite\",\n  \"category\": \"Granite Quarrying & Blocks\",\n  \"category_slug\": \"granite-quarrying-blocks\",\n  \"categories\": [\n    \"Granite Quarrying & Blocks\",\n    \"Rough Stone Blocks\"\n  ],\n  \"description\": \"Direct quarry extraction rough gangsaw-size block with golden flecks.\",\n  \"selling_price\": 35000,\n  \"pricing_unit\": \"CU.MTR\",\n  \"block_dimensions\": {\n    \"length\": 10,\n    \"width\": 5,\n    \"height\": 5,\n    \"dimension_unit\": \"FEET\"\n  },\n  \"finish\": \"Natural Block\",\n  \"quality\": \"Export Grade\",\n  \"pattern\": \"Galaxy\",\n  \"available_stock\": 25,\n  \"stock_unit\": \"BLOCK\",\n  \"weight\": 24,\n  \"weight_unit\": \"TON\",\n  \"country_of_origin\": \"India\",\n  \"miningLocation\": \"Chimakurthy, Andhra Pradesh\",\n  \"min_order_quantity\": 1,\n  \"publishing_status\": \"published\",\n  \"status\": \"active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/mining/products",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "mining",
+                "products"
+              ]
+            }
+          }
+        },
+        {
+          "name": "2. Upload Product - Manufacturer (Category Attached)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Black Galaxy Mirror Polished Slabs\",\n  \"material\": \"Granite\",\n  \"category\": \"Granite Slabs & Tiles Processing\",\n  \"category_slug\": \"granite-slabs-tiles\",\n  \"categories\": [\n    \"Granite Slabs & Tiles Processing\",\n    \"Processing Factories\"\n  ],\n  \"description\": \"High-gloss mirror polished 18mm & 20mm gangsaw slabs processed at multi-blade factory.\",\n  \"images\": [\n    \"https://pub-8d7237dfc89b40bfb4e6ab2aeeeb1ab5.r2.dev/categories/granite-mfg.jpg\"\n  ],\n  \"cover_image\": \"https://pub-8d7237dfc89b40bfb4e6ab2aeeeb1ab5.r2.dev/categories/granite-mfg.jpg\",\n  \"pattern\": \"Galaxy\",\n  \"finish\": \"Polished\",\n  \"size\": \"10 × 6 FEET\",\n  \"thickness\": \"18 mm\",\n  \"quality\": \"Export Grade\",\n  \"country_of_origin\": \"India\",\n  \"selling_price\": 185,\n  \"pricing_unit\": \"Sq.ft\",\n  \"quantity\": 4500,\n  \"quantity_unit\": \"Sq.ft\",\n  \"available_stock\": 4500,\n  \"stock_unit\": \"Sq.ft\",\n  \"availability_status\": \"in_stock\",\n  \"publishing_status\": \"published\",\n  \"status\": \"active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/manufacturer/products",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "manufacturer",
+                "products"
+              ]
+            }
+          }
+        },
+        {
+          "name": "3. Upload Product - Showroom (Category Attached)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Italian Statuario White Marble Display Slab\",\n  \"material\": \"Marble\",\n  \"category\": \"Luxury Marble Gallery\",\n  \"category_slug\": \"luxury-marble-gallery\",\n  \"categories\": [\n    \"Luxury Marble Gallery\",\n    \"Godown & Showrooms\"\n  ],\n  \"short_description\": \"Exotic imported Statuario white bookmatched marble slab with dramatic grey veins.\",\n  \"description\": \"Premier Italian Statuario marble slab showcased in gallery lighting for luxury villas and penthouse flooring.\",\n  \"product_origin\": \"Carrara, Italy\",\n  \"images\": [\n    \"https://pub-8d7237dfc89b40bfb4e6ab2aeeeb1ab5.r2.dev/categories/marble-showroom.jpg\"\n  ],\n  \"cover_image\": \"https://pub-8d7237dfc89b40bfb4e6ab2aeeeb1ab5.r2.dev/categories/marble-showroom.jpg\",\n  \"pattern\": \"Bookmatch\",\n  \"finish\": \"High Gloss Polished\",\n  \"size\": \"9 × 5 FEET\",\n  \"thickness\": \"18 mm\",\n  \"quality\": \"Super Premium\",\n  \"selling_price\": 650,\n  \"pricing_unit\": \"Per Sq.ft\",\n  \"quantity\": 1200,\n  \"quantity_unit\": \"Sq.ft\",\n  \"available_stock\": 1200,\n  \"stock_unit\": \"Sq.ft\",\n  \"availability_status\": \"In Stock\",\n  \"publishing_status\": \"published\",\n  \"status\": \"active\"\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/showroom/products",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "showroom",
+                "products"
+              ]
+            }
+          }
+        },
+        {
+          "name": "4. Upload Product - Trader / Universal Products (Category Attached)",
+          "request": {
+            "method": "POST",
+            "header": [
+              {
+                "key": "Authorization",
+                "value": "Bearer {{token}}",
+                "type": "text"
+              },
+              {
+                "key": "Content-Type",
+                "value": "application/json",
+                "type": "text"
+              }
+            ],
+            "body": {
+              "mode": "raw",
+              "raw": "{\n  \"name\": \"Raj Green Natural Sandstone Paving Lots (Wholesale)\",\n  \"category\": \"Sandstone & Kota Stone Wholesale\",\n  \"category_slug\": \"sandstone-kota-wholesale\",\n  \"categories\": [\n    \"Sandstone & Kota Stone Wholesale\",\n    \"Stone Trader\"\n  ],\n  \"business_type\": \"trader\",\n  \"description\": \"Full truckload (FTL) commercial supply of calibrated Raj Green natural sandstone pavers for commercial landscaping.\",\n  \"priceRange\": {\n    \"min\": 45,\n    \"max\": 65,\n    \"unit\": \"Sq.ft\",\n    \"visible\": true\n  },\n  \"specifications\": [\n    {\n      \"key\": \"Material\",\n      \"value\": \"Sandstone\"\n    },\n    {\n      \"key\": \"Color\",\n      \"value\": \"Raj Green / Autumn Brown\"\n    },\n    {\n      \"key\": \"Surface\",\n      \"value\": \"Natural Riven / Calibrated Edge\"\n    }\n  ],\n  \"images\": [\n    \"https://pub-8d7237dfc89b40bfb4e6ab2aeeeb1ab5.r2.dev/categories/kotastone-trading.jpg\"\n  ]\n}",
+              "options": {
+                "raw": {
+                  "language": "json"
+                }
+              }
+            },
+            "url": {
+              "raw": "{{baseUrl}}/api/v1/products",
+              "host": [
+                "{{baseUrl}}"
+              ],
+              "path": [
+                "api",
+                "v1",
+                "products"
+              ]
+            }
           }
         }
       ]
