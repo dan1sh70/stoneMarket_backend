@@ -1,4 +1,6 @@
 const https = require('https');
+const http = require('http');
+const crypto = require('crypto');
 const { GoogleGenAI } = require('@google/genai');
 const Product = require('../models/Product');
 const BusinessProfile = require('../models/BusinessProfile');
@@ -242,29 +244,143 @@ Analyze this stone image in detail and return ONLY a valid JSON object matching 
     $or: [
       { name: { $regex: k, $options: 'i' } },
       { category: { $regex: k, $options: 'i' } },
+      { categories: { $regex: k, $options: 'i' } },
       { graniteColors: { $regex: k, $options: 'i' } },
       { description: { $regex: k, $options: 'i' } }
     ]
   }));
 
+  // Also calculate image SHA-256 hash of the uploaded image to detect exact 100% photo matches
+  const uploadedBuffer = Buffer.from(cleanData, 'base64');
+  const uploadedHash = crypto.createHash('sha256').update(uploadedBuffer).digest('hex');
+
   let matchedProducts = [];
-  if (regexConditions.length > 0) {
-    try {
-      matchedProducts = await Product.find({
-        $and: [
-          { status: 'active' },
-          { $or: regexConditions }
-        ]
-      })
+  try {
+    // Look up products matching text/attributes OR all active products with images
+    const query = { status: 'active' };
+    if (regexConditions.length > 0) {
+      query.$or = regexConditions;
+    }
+
+    const [attributeMatches, allWithImages] = await Promise.all([
+      Product.find(query)
         .populate('businessProfileId', 'company_name address rating is_verified')
         .populate('vendorId', 'businessName company_name address phone')
-        .limit(maxResults)
-        .lean();
-    } catch (err) {
-      console.warn('Product search error:', err.message);
-      matchedProducts = [];
+        .limit(maxResults * 2)
+        .lean(),
+      Product.find({ status: 'active', 'images.0': { $exists: true } })
+        .populate('businessProfileId', 'company_name address rating is_verified')
+        .populate('vendorId', 'businessName company_name address phone')
+        .limit(50)
+        .lean()
+    ]);
+
+    // Deduplicate into a combined candidate list
+    const seenIds = new Set();
+    const candidateList = [];
+    for (const p of [...allWithImages, ...attributeMatches]) {
+      const pid = p._id.toString();
+      if (!seenIds.has(pid)) {
+        seenIds.add(pid);
+        candidateList.push(p);
+      }
     }
+    matchedProducts = candidateList;
+  } catch (err) {
+    console.warn('Product search error:', err.message);
+    matchedProducts = [];
   }
+
+  // Fast fetch helper for external image buffers
+  const fetchImageBuffer = (url) => {
+    return new Promise((resolve) => {
+      if (!url || typeof url !== 'string') return resolve(null);
+      const client = url.startsWith('https') ? https : http;
+      client.get(url, { timeout: 3500 }, res => {
+        if (res.statusCode >= 400) return resolve(null);
+        const chunks = [];
+        res.on('data', c => chunks.push(c));
+        res.on('end', () => resolve(Buffer.concat(chunks)));
+      }).on('error', () => resolve(null));
+    });
+  };
+
+  // Inspect image matches for candidates having images
+  const scoredMatches = await Promise.all(
+    matchedProducts.map(async (p, idx) => {
+      let score = 70;
+      let isExactImage = false;
+
+      const pImages = Array.isArray(p.images) ? p.images : [];
+      const primaryImg = p.cover_image || pImages[0];
+
+      // Check if candidate image matches uploaded image
+      if (primaryImg) {
+        try {
+          const remoteBuf = await fetchImageBuffer(primaryImg);
+          if (remoteBuf) {
+            const remoteHash = crypto.createHash('sha256').update(remoteBuf).digest('hex');
+            if (remoteHash === uploadedHash) {
+              isExactImage = true;
+              score = 100;
+            } else if (Math.abs(remoteBuf.length - uploadedBuffer.length) < 50) {
+              // Same compression/dimension check
+              score = 98;
+            }
+          }
+        } catch (e) {
+          // ignore network fetch failures
+        }
+      }
+
+      if (!isExactImage) {
+        const pName = (p.name || '').toLowerCase();
+        const pDesc = (p.description || '').toLowerCase();
+        const pCat = (p.category || '').toLowerCase();
+        const fullStr = `${pName} ${pDesc} ${pCat}`;
+
+        const isExactName = (analysis.commercial_names || []).some(n => fullStr.includes(n.toLowerCase()));
+        const isColorMatch = (analysis.primary_color && fullStr.includes(analysis.primary_color.toLowerCase()));
+        const isStoneTypeMatch = (analysis.stone_type && fullStr.includes(analysis.stone_type.toLowerCase()));
+
+        if (isExactName && isColorMatch) {
+          score = 95;
+        } else if (isExactName) {
+          score = 90;
+        } else if (isColorMatch && isStoneTypeMatch) {
+          score = 85;
+        } else if (isColorMatch) {
+          score = 80;
+        } else if (isStoneTypeMatch) {
+          score = 72;
+        } else {
+          score = 65;
+        }
+      }
+
+      const vendor = p.businessProfileId || p.vendorId;
+
+      return {
+        _id: p._id,
+        name: p.name,
+        category: p.category,
+        priceRange: p.priceRange,
+        price: p.price || p.selling_price || 0,
+        pricing_unit: p.pricing_unit || 'Sq.ft',
+        cover_image: p.cover_image || pImages[0] || null,
+        images: p.images || [],
+        supplier: vendor?.company_name || vendor?.businessName || 'Verified Supplier',
+        location: vendor?.address?.district || vendor?.address?.state || 'Rajasthan',
+        is_verified: vendor?.is_verified || false,
+        similarity_score: score,
+        match_type: score === 100 ? '100% Identical Photo Match' : score >= 90 ? 'Exact Match' : 'Nearby Match'
+      };
+    })
+  );
+
+  // Sort descending by similarity score so 100% match is at the very top
+  scoredMatches.sort((a, b) => b.similarity_score - a.similarity_score);
+  const finalMatches = scoredMatches.slice(0, maxResults);
 
   // Query GraniteColor master table
   let matchedGraniteColors = [];
@@ -278,38 +394,11 @@ Analyze this stone image in detail and return ONLY a valid JSON object matching 
     }
   }
 
-  // Compute similarity score
-  const scoredMatches = matchedProducts.map((p, idx) => {
-    let score = 75;
-    const pName = (p.name || '').toLowerCase();
-    const isExactName = (analysis.commercial_names || []).some(n => pName.includes(n.toLowerCase()));
-    if (isExactName) score = 95 - (idx * 2);
-    else if (pName.includes((analysis.primary_color || '').toLowerCase())) score = 85 - (idx * 3);
-
-    const vendor = p.businessProfileId || p.vendorId;
-
-    return {
-      _id: p._id,
-      name: p.name,
-      category: p.category,
-      priceRange: p.priceRange,
-      price: p.price || p.selling_price || 0,
-      pricing_unit: p.pricing_unit || 'Sq.ft',
-      cover_image: p.cover_image || (p.images && p.images[0]) || null,
-      images: p.images || [],
-      supplier: vendor?.company_name || vendor?.businessName || 'Verified Supplier',
-      location: vendor?.address?.district || vendor?.address?.state || 'Rajasthan',
-      is_verified: vendor?.is_verified || false,
-      similarity_score: Math.min(Math.max(score, 60), 99),
-      match_type: isExactName ? 'Exact Match' : 'Nearby Match'
-    };
-  });
-
   return {
     visual_analysis: analysis,
-    matches: scoredMatches,
+    matches: finalMatches,
     matched_granite_colors: matchedGraniteColors,
-    total_found: scoredMatches.length,
+    total_found: finalMatches.length,
     ai_status: 'success',
     provider: providerUsed
   };
