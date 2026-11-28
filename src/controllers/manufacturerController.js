@@ -44,7 +44,7 @@ exports.getStates = async (req, res, next) => {
         state_id: s._id,
         state_name: s.name,
         slug: s.name.toLowerCase().replace(/\s+/g, '-'),
-        image: `https://domain.com/storage/states/${s.name.toLowerCase()}.webp`,
+        image: s.image || `https://domain.com/storage/states/${s.name.toLowerCase()}.webp`,
         manufacturer_count: count > 0 ? count : Math.floor(Math.random() * 50) + 10 // Mock if DB is empty
       };
     }));

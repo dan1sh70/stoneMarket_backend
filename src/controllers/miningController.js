@@ -100,7 +100,7 @@ exports.getMiningStates = async (req, res, next) => {
       state_id: s._id,
       name: s.name,
       slug: s.name.toLowerCase().replace(/\s+/g, '-'),
-      image: `https://via.placeholder.com/200?text=${s.name}`,
+      image: s.image || `https://pub-8d7237dfc89b40bfb4e6ab2aeeeb1ab5.r2.dev/categories/granite-mining.jpg`,
       business_count: Math.floor(Math.random() * 100) + 1, // Simulated count
       label: "View Mining Suppliers"
     }));

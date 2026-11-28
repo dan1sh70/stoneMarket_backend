@@ -32,7 +32,7 @@ exports.getStates = async (req, res, next) => {
         id: s._id,
         name: s.name,
         slug: s.name.toLowerCase().replace(/\s+/g, '-'),
-        image: `https://domain.com/storage/states/${s.name.toLowerCase()}.webp`,
+        image: s.image || `https://domain.com/storage/states/${s.name.toLowerCase()}.webp`,
         trader_count: count > 0 ? count : Math.floor(Math.random() * 50) + 10
       };
     }));

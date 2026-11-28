@@ -631,12 +631,45 @@ router.get('/locations', async (req, res) => {
 router.post('/locations', async (req, res) => {
   try {
     const Location = require('../models/Location');
-    const { name, districts } = req.body;
+    const { name, districts, image } = req.body;
+    if (!name) return errorResponse(res, 'State name is required', null, 400);
+
+    let uploadedImage = image || '';
+    if (image && image.startsWith('data:image')) {
+      uploadedImage = await processBase64Image(image, `locations/states/${Date.now()}`);
+    }
+
     const location = await Location.create({
-      name,
+      name: name.trim(),
+      image: uploadedImage,
       districts: districts || []
     });
     return successResponse(res, 'State created successfully', location, 201);
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+/**
+ * PUT /api/admin/super/locations/:stateId (Update State)
+ */
+router.put('/locations/:stateId', async (req, res) => {
+  try {
+    const Location = require('../models/Location');
+    const { name, image } = req.body;
+    const update = {};
+    if (name) update.name = name.trim();
+    if (image !== undefined) {
+      if (image && image.startsWith('data:image')) {
+        update.image = await processBase64Image(image, `locations/states/${Date.now()}`);
+      } else {
+        update.image = image;
+      }
+    }
+
+    const loc = await Location.findByIdAndUpdate(req.params.stateId, { $set: update }, { new: true });
+    if (!loc) return errorResponse(res, 'State not found', null, 404);
+    return successResponse(res, 'State updated successfully', loc);
   } catch (err) {
     return errorResponse(res, err.message, err, 500);
   }
@@ -648,17 +681,71 @@ router.post('/locations', async (req, res) => {
 router.post('/locations/:stateId/districts', async (req, res) => {
   try {
     const Location = require('../models/Location');
-    const { districtName, areaName, pincode } = req.body;
+    const { districtName, areaName, pincode, image } = req.body;
+    if (!districtName) return errorResponse(res, 'District name is required', null, 400);
+
     const loc = await Location.findById(req.params.stateId);
     if (!loc) return errorResponse(res, 'State not found', null, 404);
 
+    let uploadedImage = image || '';
+    if (image && image.startsWith('data:image')) {
+      uploadedImage = await processBase64Image(image, `locations/districts/${Date.now()}`);
+    }
+
     loc.districts.push({
-      name: districtName,
-      areas: areaName ? [{ name: areaName, pincode: pincode || '' }] : []
+      name: districtName.trim(),
+      image: uploadedImage,
+      areas: areaName ? [{ name: areaName.trim(), pincode: pincode || '' }] : []
     });
     await loc.save();
 
     return successResponse(res, 'District added successfully', loc);
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+/**
+ * PUT /api/admin/super/locations/:stateId/districts/:districtId (Update District)
+ */
+router.put('/locations/:stateId/districts/:districtId', async (req, res) => {
+  try {
+    const Location = require('../models/Location');
+    const { districtName, image } = req.body;
+    const loc = await Location.findById(req.params.stateId);
+    if (!loc) return errorResponse(res, 'State not found', null, 404);
+
+    const dist = loc.districts.id(req.params.districtId);
+    if (!dist) return errorResponse(res, 'District not found', null, 404);
+
+    if (districtName) dist.name = districtName.trim();
+    if (image !== undefined) {
+      if (image && image.startsWith('data:image')) {
+        dist.image = await processBase64Image(image, `locations/districts/${Date.now()}`);
+      } else {
+        dist.image = image;
+      }
+    }
+
+    await loc.save();
+    return successResponse(res, 'District updated successfully', loc);
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+/**
+ * DELETE /api/admin/super/locations/:stateId/districts/:districtId (Delete District)
+ */
+router.delete('/locations/:stateId/districts/:districtId', async (req, res) => {
+  try {
+    const Location = require('../models/Location');
+    const loc = await Location.findById(req.params.stateId);
+    if (!loc) return errorResponse(res, 'State not found', null, 404);
+
+    loc.districts.pull({ _id: req.params.districtId });
+    await loc.save();
+    return successResponse(res, 'District deleted successfully', loc);
   } catch (err) {
     return errorResponse(res, err.message, err, 500);
   }
