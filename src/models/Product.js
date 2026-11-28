@@ -5,6 +5,9 @@ const productSchema = new mongoose.Schema({
   name: { type: String, required: true },
   description: String,
   category: String,
+  category_id: { type: mongoose.Schema.Types.ObjectId, index: true },
+  category_slug: { type: String, index: true },
+  categories: [String],
   subcategory: String,
   specifications: [{
     key: String,

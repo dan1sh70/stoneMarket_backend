@@ -95,6 +95,11 @@ const productWizardSchema = Joi.object({
   approx_weight: Joi.string().allow('', null).optional(),
   country_of_origin: Joi.string().default('India'),
   applications: Joi.array().items(Joi.string()).optional(),
+  category: Joi.string().allow('', null).optional(),
+  category_id: Joi.string().allow('', null).optional(),
+  category_slug: Joi.string().allow('', null).optional(),
+  categories: Joi.array().items(Joi.string()).optional(),
+  subcategory: Joi.string().allow('', null).optional(),
   specifications: Joi.array().items(Joi.object({
     key: Joi.string().required(),
     value: Joi.string().required()
@@ -117,9 +122,14 @@ const productWizardSchema = Joi.object({
     districts: Joi.array().items(Joi.string()).default([]),
     categories: Joi.array().items(Joi.string()).default([])
   }).optional(),
+  category: Joi.string().allow('', null).optional(),
+  category_id: Joi.string().allow('', null).optional(),
+  category_slug: Joi.string().allow('', null).optional(),
+  categories: Joi.array().items(Joi.string()).optional(),
+  subcategory: Joi.string().allow('', null).optional(),
   publishing_status: Joi.string().valid('draft', 'published', 'archived').default('draft'),
   status: Joi.string().valid('active', 'inactive', 'draft').optional()
-});
+}).unknown(true);
 
 const productUpdateSchema = Joi.object({
   name: Joi.string().trim().optional(),
@@ -135,6 +145,11 @@ const productUpdateSchema = Joi.object({
   approx_weight: Joi.string().allow('', null).optional(),
   country_of_origin: Joi.string().optional(),
   applications: Joi.array().items(Joi.string()).optional(),
+  category: Joi.string().allow('', null).optional(),
+  category_id: Joi.string().allow('', null).optional(),
+  category_slug: Joi.string().allow('', null).optional(),
+  categories: Joi.array().items(Joi.string()).optional(),
+  subcategory: Joi.string().allow('', null).optional(),
   specifications: Joi.array().items(Joi.object({
     key: Joi.string().required(),
     value: Joi.string().required()

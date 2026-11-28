@@ -8,7 +8,7 @@ const { successResponse, errorResponse } = require('../utils/apiResponse');
 // 1. Get Categories
 exports.getCategories = async (req, res, next) => {
   try {
-    const categories = await ManufacturerCategory.find({ status: 'active' }).sort({ sort_order: 1 }).lean();
+    let categories = await ManufacturerCategory.find({ status: 'active' }).sort({ sort_order: 1 }).lean();
     return successResponse(res, 'Manufacturer categories retrieved successfully', categories);
   } catch (err) {
     next(err);

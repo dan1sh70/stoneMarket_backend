@@ -879,6 +879,9 @@ exports.createProduct = async (req, res, next) => {
         categories: categories || []
       },
       category,
+      category_id: req.body.category_id || undefined,
+      category_slug: req.body.category_slug || undefined,
+      categories: Array.isArray(categories) && categories.length > 0 ? categories : (category ? [category] : []),
       subcategory: categories[1] || 'Granite Blocks',
       publishing_status,
       status: status || (publishing_status === 'published' ? 'active' : 'draft'),

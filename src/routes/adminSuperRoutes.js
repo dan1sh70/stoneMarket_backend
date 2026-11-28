@@ -410,33 +410,78 @@ router.put('/settings/keys', async (req, res) => {
 /**
  * 7. CATEGORIES CRUD MANAGEMENT
  * GET /api/admin/super/categories
+ * Optional query: ?type=mining|manufacturer|showroom|trader|service|main
  */
+const getCategoryModelByType = (type = 'service') => {
+  switch (type.toLowerCase()) {
+    case 'mining':
+      return require('../models/MiningCategory');
+    case 'manufacturer':
+      return require('../models/ManufacturerCategory');
+    case 'showroom':
+      return require('../models/ShowroomProductType');
+    case 'trader':
+      return require('../models/TraderCategory');
+    case 'main':
+      return require('../models/MainCategory');
+    case 'service':
+    default:
+      return require('../models/ServiceCategory');
+  }
+};
+
 router.get('/categories', async (req, res) => {
   try {
     const ServiceCategory = require('../models/ServiceCategory');
     const MainCategory = require('../models/MainCategory');
+    const MiningCategory = require('../models/MiningCategory');
+    const ManufacturerCategory = require('../models/ManufacturerCategory');
+    const ShowroomProductType = require('../models/ShowroomProductType');
+    const TraderCategory = require('../models/TraderCategory');
 
-    let [serviceCats, mainCats] = await Promise.all([
-      ServiceCategory.find().sort({ sort_order: 1, createdAt: -1 }),
-      MainCategory.find().sort({ sort_order: 1, createdAt: -1 })
-    ]);
+    const { type } = req.query;
 
-    // Seed if empty
-    if (serviceCats.length === 0) {
-      const defaultServices = [
-        { name: 'Machine Repair & Maintenance', slug: 'machine-repair', description: 'On-site maintenance for gangsaw and multi-blade machines', status: 'active' },
-        { name: 'Stone Polishing Services', slug: 'stone-polishing', description: 'Diamond polishing, crystallization, and sealing', status: 'active' },
-        { name: 'CNC & Waterjet Cutting', slug: 'cnc-waterjet-cutting', description: 'Contract precision stone cutting and inlays', status: 'active' },
-        { name: 'Stone Transportation', slug: 'stone-transportation', description: 'Heavy trailer & open body logistics for stone blocks', status: 'active' },
-        { name: 'Epoxy & Chemical Application', slug: 'epoxy-application', description: 'Crack filling, net pasting, and chemical treatments', status: 'active' }
-      ];
-      serviceCats = await ServiceCategory.insertMany(defaultServices);
+    if (type) {
+      const Model = getCategoryModelByType(type);
+      const items = await Model.find().sort({ sort_order: 1, createdAt: -1 });
+      return successResponse(res, `${type} categories fetched`, {
+        type,
+        items
+      });
     }
+
+    const [serviceCats, mainCats, miningCats, mfgCats, showroomCats, traderCats] = await Promise.all([
+      ServiceCategory.find().sort({ sort_order: 1, createdAt: -1 }),
+      MainCategory.find().sort({ sort_order: 1, createdAt: -1 }),
+      MiningCategory.find().sort({ sort_order: 1, createdAt: -1 }),
+      ManufacturerCategory.find().sort({ sort_order: 1, createdAt: -1 }),
+      ShowroomProductType.find().sort({ sort_order: 1, createdAt: -1 }),
+      TraderCategory.find().sort({ sort_order: 1, createdAt: -1 })
+    ]);
 
     return successResponse(res, 'Platform categories fetched', {
       serviceCategories: serviceCats,
-      mainCategories: mainCats
+      mainCategories: mainCats,
+      miningCategories: miningCats,
+      manufacturerCategories: mfgCats,
+      showroomCategories: showroomCats,
+      traderCategories: traderCats
     });
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+/**
+ * GET /api/admin/super/categories/:id
+ */
+router.get('/categories/:id', async (req, res) => {
+  try {
+    const { type = 'service' } = req.query;
+    const Model = getCategoryModelByType(type);
+    const cat = await Model.findById(req.params.id);
+    if (!cat) return errorResponse(res, 'Category not found', null, 404);
+    return successResponse(res, 'Category fetched successfully', cat);
   } catch (err) {
     return errorResponse(res, err.message, err, 500);
   }
@@ -447,18 +492,26 @@ router.get('/categories', async (req, res) => {
  */
 router.post('/categories', async (req, res) => {
   try {
-    const ServiceCategory = require('../models/ServiceCategory');
-    const { name, slug, description, type = 'service' } = req.body;
-    const generatedSlug = slug || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    const { name, slug, description, type = 'service', image, sort_order = 0, status = 'active' } = req.body;
+    if (!name) return errorResponse(res, 'Category name is required', null, 400);
 
-    const cat = await ServiceCategory.create({
-      name,
+    const generatedSlug = slug || name.toLowerCase().replace(/[^a-z0-9]+/g, '-').replace(/(^-|-$)/g, '');
+    let uploadedImage = image || '';
+    if (image && image.startsWith('data:image')) {
+      uploadedImage = await processBase64Image(image, `categories/${Date.now()}`);
+    }
+
+    const Model = getCategoryModelByType(type);
+    const cat = await Model.create({
+      name: name.trim(),
       slug: generatedSlug,
       description: description || '',
-      status: 'active'
+      image: uploadedImage,
+      sort_order: Number(sort_order) || 0,
+      status: status || 'active'
     });
 
-    return successResponse(res, 'Category created successfully', cat, 201);
+    return successResponse(res, `${type} category created successfully`, cat, 201);
   } catch (err) {
     return errorResponse(res, err.message, err, 500);
   }
@@ -469,10 +522,27 @@ router.post('/categories', async (req, res) => {
  */
 router.put('/categories/:id', async (req, res) => {
   try {
-    const ServiceCategory = require('../models/ServiceCategory');
-    const cat = await ServiceCategory.findByIdAndUpdate(req.params.id, req.body, { new: true });
+    const { type = 'service', image, name, slug, description, sort_order, status } = req.body;
+    const Model = getCategoryModelByType(type);
+
+    const updateData = {};
+    if (name !== undefined) updateData.name = name.trim();
+    if (slug !== undefined) updateData.slug = slug.trim();
+    if (description !== undefined) updateData.description = description;
+    if (sort_order !== undefined) updateData.sort_order = Number(sort_order);
+    if (status !== undefined) updateData.status = status;
+
+    if (image !== undefined) {
+      if (image && image.startsWith('data:image')) {
+        updateData.image = await processBase64Image(image, `categories/${Date.now()}`);
+      } else {
+        updateData.image = image;
+      }
+    }
+
+    const cat = await Model.findByIdAndUpdate(req.params.id, updateData, { new: true });
     if (!cat) return errorResponse(res, 'Category not found', null, 404);
-    return successResponse(res, 'Category updated successfully', cat);
+    return successResponse(res, `${type} category updated successfully`, cat);
   } catch (err) {
     return errorResponse(res, err.message, err, 500);
   }
@@ -483,9 +553,11 @@ router.put('/categories/:id', async (req, res) => {
  */
 router.delete('/categories/:id', async (req, res) => {
   try {
-    const ServiceCategory = require('../models/ServiceCategory');
-    await ServiceCategory.findByIdAndDelete(req.params.id);
-    return successResponse(res, 'Category deleted successfully');
+    const { type = 'service' } = req.query;
+    const Model = getCategoryModelByType(type);
+    const cat = await Model.findByIdAndDelete(req.params.id);
+    if (!cat) return errorResponse(res, 'Category not found', null, 404);
+    return successResponse(res, `${type} category deleted successfully`);
   } catch (err) {
     return errorResponse(res, err.message, err, 500);
   }

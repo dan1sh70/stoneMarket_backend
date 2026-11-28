@@ -15,6 +15,7 @@ const { submitInquiry } = require('../controllers/inquiryController');
 const { protect } = require('../middleware/auth');
 
 router.get('/product-types', getProductTypes);
+router.get('/categories', getProductTypes);
 router.get('/states', getStates);
 router.get('/cities', getCities);
 router.get('/', getShowrooms);

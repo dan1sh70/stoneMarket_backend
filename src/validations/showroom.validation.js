@@ -185,6 +185,8 @@ const showroomProductWizardSchema = Joi.object({
     categories: Joi.array().items(Joi.string()).default([])
   }).optional(),
   category: Joi.string().allow('', null).optional(),
+  category_id: Joi.string().allow('', null).optional(),
+  category_slug: Joi.string().allow('', null).optional(),
   subcategory: Joi.string().allow('', null).optional(),
   categories: Joi.array().items(Joi.string()).optional(),
   publishing_status: Joi.string().valid('draft', 'published', 'archived').default('published'),

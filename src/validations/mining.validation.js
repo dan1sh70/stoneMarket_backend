@@ -146,6 +146,8 @@ const miningProductWizardSchema = Joi.object({
 
   // Step 4: Categories & Lifecycle
   category: Joi.string().allow('', null).optional(),
+  category_id: Joi.string().allow('', null).optional(),
+  category_slug: Joi.string().allow('', null).optional(),
   subcategory: Joi.string().allow('', null).optional(),
   categories: Joi.array().items(Joi.string()).optional(),
   publishing_status: Joi.string().valid('draft', 'published', 'archived').default('published'),
