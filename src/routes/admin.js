@@ -3,7 +3,7 @@ const router = express.Router();
 const {
   getUsers, updateUserStatus,
   getVendors, verifyVendor, updateVendorStatus,
-  getListings, deleteListing,
+  getListings, getListingById, deleteListing,
   publishNews, updateNews,
   getAnalytics, sendPushNotification, getLogs
 } = require('../controllers/adminController');
@@ -16,6 +16,7 @@ router.put('/vendors/:id/verify', verifyVendor);
 router.put('/vendors/:id/status', updateVendorStatus);
 
 router.get('/listings', getListings);
+router.get('/listings/:id', getListingById);
 router.delete('/listings/:id', deleteListing);
 
 router.post('/news', publishNews);

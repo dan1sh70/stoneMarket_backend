@@ -82,8 +82,21 @@ exports.updateVendorStatus = async (req, res, next) => {
 
 exports.getListings = async (req, res, next) => {
   try {
-    const products = await Product.find().populate('vendorId', 'businessName');
+    const products = await Product.find()
+      .populate('vendorId', 'businessName company_name name phone email address')
+      .populate('businessProfileId')
+      .sort({ createdAt: -1 });
     res.json(products);
+  } catch (err) { next(err); }
+};
+
+exports.getListingById = async (req, res, next) => {
+  try {
+    const product = await Product.findById(req.params.id)
+      .populate('vendorId', 'businessName company_name name phone email address')
+      .populate('businessProfileId');
+    if (!product) return res.status(404).json({ message: 'Listing not found' });
+    res.json(product);
   } catch (err) { next(err); }
 };
 
