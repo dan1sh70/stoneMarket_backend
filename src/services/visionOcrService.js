@@ -57,18 +57,13 @@ function parseJsonFromText(text) {
  */
 async function matchStoneByImage({ base64Image, mimeType = 'image/jpeg', maxResults = 8 }) {
   const ai = await getAIClient();
-  let analysis = {
-    stone_type: 'Granite / Marble',
-    primary_color: 'Black / Grey',
-    secondary_colors: ['Gold', 'White'],
-    texture_pattern: 'Speckled / Grained',
-    commercial_names: ['Black Galaxy', 'Absolute Black', 'Rajasthan Black'],
-    finish: 'Polished',
-    recommended_applications: ['Flooring', 'Countertops', 'Cladding']
-  };
+  let analysis = null;
+  let aiError = null;
 
   if (ai) {
     try {
+      // Clean base64 input
+      const cleanData = base64Image.replace(/^data:image\/[a-zA-Z0-9+.-]+;base64,/, '').trim();
       const response = await ai.models.generateContent({
         model: 'gemini-2.5-flash',
         contents: [
@@ -78,7 +73,7 @@ async function matchStoneByImage({ base64Image, mimeType = 'image/jpeg', maxResu
               {
                 inlineData: {
                   mimeType,
-                  data: base64Image.replace(/^data:image\/[a-zA-Z]+;base64,/, '')
+                  data: cleanData
                 }
               },
               {
@@ -104,11 +99,26 @@ Analyze this stone image in detail and return ONLY a valid JSON object matching 
         analysis = parsed;
       }
     } catch (err) {
-      console.warn('Gemini Vision analysis fallback:', err.message);
+      console.warn('Gemini Vision analysis error:', err.message);
+      aiError = err.message || 'Vision API call failed';
     }
+  } else {
+    aiError = 'No valid Gemini API key configured in Platform Settings or environment.';
   }
 
-  // Find exact and nearby matches from Database Products and Granite Colors
+  // If AI analysis could not run due to missing/invalid API key, do NOT fabricate fake results
+  if (!analysis) {
+    return {
+      visual_analysis: null,
+      matches: [],
+      matched_granite_colors: [],
+      total_found: 0,
+      ai_status: 'failed',
+      error: aiError || 'Could not analyze stone image. Please configure a valid Gemini API key.'
+    };
+  }
+
+  // Find matches from Database Products and Granite Colors based on authentic AI analysis
   const searchKeywords = [
     ...(analysis.commercial_names || []),
     analysis.primary_color,
@@ -125,43 +135,60 @@ Analyze this stone image in detail and return ONLY a valid JSON object matching 
   }));
 
   let matchedProducts = [];
-  try {
-    matchedProducts = await Product.find({ $or: regexConditions })
-      .populate('businessProfileId', 'company_name address rating is_verified')
-      .limit(maxResults)
-      .lean();
-  } catch (err) {
-    matchedProducts = await Product.find().limit(maxResults).lean();
+  if (regexConditions.length > 0) {
+    try {
+      matchedProducts = await Product.find({
+        $and: [
+          { status: 'active' },
+          { $or: regexConditions }
+        ]
+      })
+        .populate('businessProfileId', 'company_name address rating is_verified')
+        .populate('vendorId', 'businessName company_name address phone')
+        .limit(maxResults)
+        .lean();
+    } catch (err) {
+      console.warn('Product search error:', err.message);
+      matchedProducts = [];
+    }
   }
 
   // Also query GraniteColor master table
   let matchedGraniteColors = [];
-  try {
-    matchedGraniteColors = await GraniteColor.find({
-      name: { $in: (analysis.commercial_names || []).map(n => new RegExp(n, 'i')) }
-    }).lean();
-  } catch (e) {
-    matchedGraniteColors = [];
+  if (analysis.commercial_names && analysis.commercial_names.length > 0) {
+    try {
+      matchedGraniteColors = await GraniteColor.find({
+        name: { $in: analysis.commercial_names.map(n => new RegExp(n, 'i')) }
+      }).lean();
+    } catch (e) {
+      matchedGraniteColors = [];
+    }
   }
 
-  // Compute similarity score percentage
+  // Compute similarity score based on real name/attribute overlap
   const scoredMatches = matchedProducts.map((p, idx) => {
-    let score = 95 - idx * 5;
+    let score = 75;
     const pName = (p.name || '').toLowerCase();
     const isExactName = (analysis.commercial_names || []).some(n => pName.includes(n.toLowerCase()));
-    if (isExactName) score = Math.max(score, 98);
+    if (isExactName) score = 95 - (idx * 2);
+    else if (pName.includes((analysis.primary_color || '').toLowerCase())) score = 85 - (idx * 3);
+
+    const vendor = p.businessProfileId || p.vendorId;
 
     return {
       _id: p._id,
       name: p.name,
       category: p.category,
       priceRange: p.priceRange,
+      price: p.price || p.selling_price || 0,
+      pricing_unit: p.pricing_unit || 'Sq.ft',
+      cover_image: p.cover_image || (p.images && p.images[0]) || null,
       images: p.images || [],
-      supplier: p.businessProfileId?.company_name || 'Verified Supplier',
-      location: p.businessProfileId?.address?.district || p.businessProfileId?.address?.state || 'Rajasthan',
-      is_verified: p.businessProfileId?.is_verified || false,
-      similarity_score: Math.min(score, 99),
-      match_type: score >= 90 ? 'Exact Match' : 'Nearby Match'
+      supplier: vendor?.company_name || vendor?.businessName || 'Verified Supplier',
+      location: vendor?.address?.district || vendor?.address?.state || 'Rajasthan',
+      is_verified: vendor?.is_verified || false,
+      similarity_score: Math.min(Math.max(score, 60), 99),
+      match_type: isExactName ? 'Exact Match' : 'Nearby Match'
     };
   });
 
@@ -169,7 +196,8 @@ Analyze this stone image in detail and return ONLY a valid JSON object matching 
     visual_analysis: analysis,
     matches: scoredMatches,
     matched_granite_colors: matchedGraniteColors,
-    total_found: scoredMatches.length
+    total_found: scoredMatches.length,
+    ai_status: 'success'
   };
 }
 
@@ -242,37 +270,9 @@ Return ONLY valid JSON matching this schema:
     }
   }
 
-  // Fallback heuristic if no AI key or AI failed
+  // If no AI client or parsing failed, return error response instead of fake mock measurements
   if (!parsedResult) {
-    if (estimateType === 'particular') {
-      parsedResult = {
-        detected_type: 'particular',
-        customer_name: 'Sample Contractor',
-        particular_items: [
-          { serial_number: 1, particular_name: 'Premium Granite Slab (18mm)', quantity: 450, unit: 'sqft', unit_price: 185 },
-          { serial_number: 2, particular_name: 'Edge Chamfering & Bullnose', quantity: 120, unit: 'running_feet', unit_price: 45 },
-          { serial_number: 3, particular_name: 'Diamond Polishing Charges', quantity: 450, unit: 'sqft', unit_price: 25 },
-          { serial_number: 4, particular_name: 'Site Freight & Loading', quantity: 1, unit: 'piece', unit_price: 3500 }
-        ],
-        notes: 'Extracted via fallback OCR parser'
-      };
-    } else {
-      parsedResult = {
-        detected_type: 'slab',
-        measurement_unit: 'inch',
-        area_unit: 'sqft',
-        unit_price: 160,
-        customer_name: 'Kishangarh Stone Trader',
-        slab_rows: [
-          { serial_number: 1, length: 110, width: 68 },
-          { serial_number: 2, length: 108, width: 68 },
-          { serial_number: 3, length: 112, width: 70 },
-          { serial_number: 4, length: 105, width: 66 },
-          { serial_number: 5, length: 114, width: 72 }
-        ],
-        notes: 'Handwritten measurement slip processed'
-      };
-    }
+    throw new Error('Unable to parse document via Vision OCR. Please check that a valid Gemini API Key is configured with generative language API permissions enabled.');
   }
 
   // Run through exact platform mathematical calculation engines
