@@ -256,8 +256,15 @@ Analyze this stone image in detail and return ONLY a valid JSON object matching 
 
   let matchedProducts = [];
   try {
-    // Look up products matching text/attributes OR all active products with images
-    const query = { status: 'active' };
+    // Exclude machinery, tools, and consumables (e.g. blades, segments) from stone similarity
+    const nonStoneRegex = /blade|segment|cutter|abrasive|machine|tool|wire\s*saw/i;
+
+    const baseFilter = {
+      status: 'active',
+      category: { $not: nonStoneRegex }
+    };
+
+    const query = { ...baseFilter };
     if (regexConditions.length > 0) {
       query.$or = regexConditions;
     }
@@ -266,9 +273,9 @@ Analyze this stone image in detail and return ONLY a valid JSON object matching 
       Product.find(query)
         .populate('businessProfileId', 'company_name address rating is_verified')
         .populate('vendorId', 'businessName company_name address phone')
-        .limit(maxResults * 2)
+        .limit(maxResults * 3)
         .lean(),
-      Product.find({ status: 'active', 'images.0': { $exists: true } })
+      Product.find({ ...baseFilter, 'images.0': { $exists: true } })
         .populate('businessProfileId', 'company_name address rating is_verified')
         .populate('vendorId', 'businessName company_name address phone')
         .limit(50)
@@ -306,15 +313,15 @@ Analyze this stone image in detail and return ONLY a valid JSON object matching 
   };
 
   // Inspect image matches for candidates having images
-  const scoredMatches = await Promise.all(
-    matchedProducts.map(async (p, idx) => {
-      let score = 70;
+  const scoredMatches = (await Promise.all(
+    matchedProducts.map(async (p) => {
+      let score = 0;
       let isExactImage = false;
 
       const pImages = Array.isArray(p.images) ? p.images : [];
       const primaryImg = p.cover_image || pImages[0];
 
-      // Check if candidate image matches uploaded image
+      // 1. Check exact photo hash match first
       if (primaryImg) {
         try {
           const remoteBuf = await fetchImageBuffer(primaryImg);
@@ -324,8 +331,8 @@ Analyze this stone image in detail and return ONLY a valid JSON object matching 
               isExactImage = true;
               score = 100;
             } else if (Math.abs(remoteBuf.length - uploadedBuffer.length) < 50) {
-              // Same compression/dimension check
               score = 98;
+              isExactImage = true;
             }
           }
         } catch (e) {
@@ -352,10 +359,16 @@ Analyze this stone image in detail and return ONLY a valid JSON object matching 
         } else if (isColorMatch) {
           score = 80;
         } else if (isStoneTypeMatch) {
-          score = 72;
+          // Only stone type matches (e.g. general granite/marble) - give 60%
+          score = 60;
         } else {
-          score = 65;
+          score = 0; // Not a relevant match
         }
+      }
+
+      // If score is 0 or less than 60, don't include as a valid match
+      if (score < 60) {
+        return null;
       }
 
       const vendor = p.businessProfileId || p.vendorId;
@@ -373,10 +386,10 @@ Analyze this stone image in detail and return ONLY a valid JSON object matching 
         location: vendor?.address?.district || vendor?.address?.state || 'Rajasthan',
         is_verified: vendor?.is_verified || false,
         similarity_score: score,
-        match_type: score === 100 ? '100% Identical Photo Match' : score >= 90 ? 'Exact Match' : 'Nearby Match'
+        match_type: score === 100 ? '100% Identical Photo Match' : score >= 90 ? 'Exact Match' : score >= 80 ? 'Color & Texture Match' : 'Related Stone Match'
       };
     })
-  );
+  )).filter(Boolean);
 
   // Sort descending by similarity score so 100% match is at the very top
   scoredMatches.sort((a, b) => b.similarity_score - a.similarity_score);
