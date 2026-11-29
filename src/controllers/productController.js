@@ -143,7 +143,8 @@ exports.uploadImages = async (req, res, next) => {
 exports.getProductDetail = async (req, res, next) => {
   try {
     const product = await Product.findById(req.params.id)
-      .populate('vendorId', 'businessName category logo coverImage address contact')
+      .populate('vendorId', 'businessName category businessType logo coverImage address contact')
+      .populate('businessProfileId', 'company_name business_type logo cover_image owners address is_verified contact')
       .lean();
       
     if (!product) return errorResponse(res, 'Product not found', null, 404);
@@ -158,36 +159,47 @@ exports.getProductDetail = async (req, res, next) => {
       is_interested = await ProductInterest.exists({ productId: product._id, userId: req.user.id });
     }
 
-    const vendor = product.vendorId || {};
+    const v = product.vendorId || {};
+    const bp = product.businessProfileId || {};
+    const businessId = bp._id || v._id;
+    const companyName = bp.company_name || v.businessName || 'Natural Stone Enterprise';
+    const businessType = bp.business_type || v.businessType || v.category || product.business_type || 'manufacturer';
+    const logo = bp.logo || bp.owners?.[0]?.photo || v.logo || null;
+    const coverImage = bp.cover_image || v.coverImage || null;
+    const addr = bp.address || v.address || {};
 
     const responseData = {
       id: product._id,
       name: product.name,
-      price: product.priceRange?.min || 0,
+      business_profile_id: bp._id || null,
+      price: product.priceRange?.min || product.price || product.selling_price || 0,
       currency: "INR",
-      price_unit: product.priceRange?.unit || "Sq.Ft",
+      price_unit: product.priceRange?.unit || product.pricing_unit || "Sq.Ft",
       description: product.description,
       images: product.images || [],
+      cover_image: product.cover_image || product.images?.[0] || null,
       specifications: {
-        material: product.specifications?.find(s => s.key === 'Material')?.value || 'Granite',
-        finish: product.specifications?.find(s => s.key === 'Finish')?.value || 'Polished',
-        size: product.specifications?.find(s => s.key === 'Size')?.value?.split(',') || [],
-        thickness: product.specifications?.find(s => s.key === 'Thickness')?.value?.split(',') || [],
-        quality: product.specifications?.find(s => s.key === 'Quality')?.value?.split(',') || [],
-        quantity: 5000,
-        quantity_unit: "Sq.Ft"
+        material: product.specifications?.find(s => s.key === 'Material')?.value || product.material || 'Granite',
+        finish: product.specifications?.find(s => s.key === 'Finish')?.value || product.finish || 'Polished',
+        size: product.specifications?.find(s => s.key === 'Size')?.value?.split(',') || (product.size ? [product.size] : []),
+        thickness: product.specifications?.find(s => s.key === 'Thickness')?.value?.split(',') || (product.thickness ? [product.thickness] : []),
+        quality: product.specifications?.find(s => s.key === 'Quality')?.value?.split(',') || (product.quality ? [product.quality] : []),
+        quantity: product.quantity || 5000,
+        quantity_unit: product.quantity_unit || "Sq.Ft"
       },
       business: {
-        id: vendor._id,
-        name: vendor.businessName,
-        type: vendor.category,
-        logo: vendor.logo,
-        contact: vendor.contact
+        id: businessId,
+        business_profile_id: bp._id || null,
+        name: companyName,
+        type: businessType,
+        logo: logo,
+        cover_image: coverImage,
+        contact: bp.contact || v.contact || {}
       },
       location: {
-        state: vendor.address?.state,
-        district: vendor.address?.city,
-        area: vendor.address?.line1,
+        state: addr?.state,
+        district: addr?.district || addr?.city,
+        area: addr?.area || addr?.line1,
         country: "India"
       },
       interested_count,

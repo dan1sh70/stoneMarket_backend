@@ -27,13 +27,16 @@ const buildBuyerMatchQuery = async (params) => {
   } = params;
 
   let query = { business_type: 'buyer', status: 'active' };
+  const andConditions = [];
 
   if (search) {
-    query.$or = [
-      { company_name: { $regex: new RegExp(search, 'i') } },
-      { company_details: { $regex: new RegExp(search, 'i') } },
-      { requirement_summary: { $regex: new RegExp(search, 'i') } }
-    ];
+    andConditions.push({
+      $or: [
+        { company_name: { $regex: new RegExp(search, 'i') } },
+        { company_details: { $regex: new RegExp(search, 'i') } },
+        { requirement_summary: { $regex: new RegExp(search, 'i') } }
+      ]
+    });
   }
 
   // State filtering
@@ -100,10 +103,12 @@ const buildBuyerMatchQuery = async (params) => {
   }
 
   if (verified === 'true') {
-    query.$or = [
-      { is_verified: true },
-      { verification_status: 'approved' }
-    ];
+    andConditions.push({
+      $or: [
+        { is_verified: true },
+        { verification_status: 'approved' }
+      ]
+    });
   } else if (verified === 'false') {
     query.is_verified = false;
     query.verification_status = { $ne: 'approved' };
@@ -111,6 +116,10 @@ const buildBuyerMatchQuery = async (params) => {
 
   if (min_rating) {
     query.rating = { $gte: parseFloat(min_rating) };
+  }
+
+  if (andConditions.length > 0) {
+    query.$and = andConditions;
   }
 
   return query;
@@ -244,7 +253,11 @@ exports.getBuyers = async (req, res, next) => {
       return {
         id: b._id,
         name: b.company_name,
-        logo: b.owners?.[0]?.photo || null,
+        logo: b.logo || b.owners?.[0]?.photo || null,
+        cover_image: b.cover_image || null,
+        cover_images: b.cover_image ? [b.cover_image] : (b.cover_images || []),
+        gallery_photos: b.gallery_photos || [],
+        gallery_videos: b.gallery_videos || [],
         buyer_type: primaryBuyerType,
         buyer_types: b.buyer_types?.map(bt => bt.name) || [],
         description: b.company_details || 'Verified Stone Buyer',
@@ -344,7 +357,11 @@ exports.getBuyerProfile = async (req, res, next) => {
       id: buyer._id,
       company: {
         name: buyer.company_name,
-        logo: buyer.owners?.[0]?.photo || null,
+        logo: buyer.logo || buyer.owners?.[0]?.photo || null,
+        cover_image: buyer.cover_image || null,
+        cover_images: buyer.cover_image ? [buyer.cover_image] : (buyer.cover_images || []),
+        gallery_photos: buyer.gallery_photos || [],
+        gallery_videos: buyer.gallery_videos || [],
         description: buyer.company_details,
         website: buyer.website || null,
         verified: isVerified

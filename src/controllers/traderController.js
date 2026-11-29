@@ -108,8 +108,11 @@ exports.getTraders = async (req, res, next) => {
     const items = traders.map(t => ({
       id: t._id,
       name: t.company_name,
-      logo: t.owners?.[0]?.photo || null,
-      cover_image: "...",
+      logo: t.logo || t.owners?.[0]?.photo || null,
+      cover_image: t.cover_image || null,
+      cover_images: t.cover_image ? [t.cover_image] : (t.cover_images || []),
+      gallery_photos: t.gallery_photos || [],
+      gallery_videos: t.gallery_videos || [],
       short_description: t.company_details?.substring(0, 50) || 'Wholesale Stone Trader & Exporter',
       city: t.address?.district || t.address?.city,
       state: t.address?.state,
@@ -160,15 +163,22 @@ exports.getTraderProfile = async (req, res, next) => {
       id: profile._id,
       company: {
         name: profile.company_name,
-        logo: profile.owners?.[0]?.photo || null,
+        logo: profile.logo || profile.owners?.[0]?.photo || null,
+        cover_image: profile.cover_image || null,
+        cover_images: profile.cover_image ? [profile.cover_image] : (profile.cover_images || []),
+        gallery_photos: profile.gallery_photos || [],
+        gallery_videos: profile.gallery_videos || [],
         verified: profile.status === 'active',
         tagline: "Wholesale Stone Trader & Exporter",
         description: profile.company_details,
         established_year: profile.established_year
       },
       media: {
-        cover_image: "...",
-        gallery: []
+        cover_image: profile.cover_image || null,
+        cover_images: profile.cover_image ? [profile.cover_image] : (profile.cover_images || []),
+        gallery: profile.gallery_photos || [],
+        gallery_photos: profile.gallery_photos || [],
+        gallery_videos: profile.gallery_videos || []
       },
       business: {
         trader_type: profile.trader_type?.join(', ') || "Wholesale Trader",

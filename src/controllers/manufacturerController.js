@@ -178,7 +178,13 @@ exports.getManufacturerProfile = async (req, res, next) => {
       return errorResponse(res, 'Manufacturer not found', null, 404);
     }
 
-    const products = await Product.find({ vendorId: profile._id, status: 'active' }).lean();
+    const products = await Product.find({
+      $or: [
+        { vendorId: profile._id },
+        { businessProfileId: profile._id }
+      ],
+      status: 'active'
+    }).lean();
 
     // Map the public owners (avoid exposing sensitive DOB/Anniversary generally, but based on request logic we can expose safe fields)
     const owners = (profile.owners || []).map((o, idx) => ({
@@ -190,12 +196,25 @@ exports.getManufacturerProfile = async (req, res, next) => {
       whatsapp: o.whatsapp
     }));
 
+    // Collect cover images from profile cover_image and any gallery photos marked as cover
+    const coverPhotos = (profile.gallery_photos || []).filter(g => g.is_cover && g.url).map(g => g.url);
+    const coverImages = [];
+    if (profile.cover_image && !coverImages.includes(profile.cover_image)) {
+      coverImages.push(profile.cover_image);
+    }
+    coverPhotos.forEach(url => {
+      if (!coverImages.includes(url)) coverImages.push(url);
+    });
+
     const data = {
       id: profile._id,
       company: {
         name: profile.company_name,
-        logo: owners[0]?.photo || null,
-        cover_images: [], // Assuming media gallery is not yet populated
+        logo: profile.logo || owners[0]?.photo || null,
+        cover_image: profile.cover_image || coverImages[0] || null,
+        cover_images: coverImages,
+        gallery_photos: profile.gallery_photos || [],
+        gallery_videos: profile.gallery_videos || [],
         category: profile.manufacturer_category?.name || 'Manufacturer',
         verified: profile.status === 'active',
         property_status: profile.premises_status || 'owned'

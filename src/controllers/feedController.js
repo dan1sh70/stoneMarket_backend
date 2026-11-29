@@ -31,8 +31,8 @@ exports.getFeed = async (req, res, next) => {
     if (sort === 'most_interested') sortQuery = { is_promoted: -1, promotion_priority: -1, views: -1 };
 
     const products = await Product.find(productQuery)
-      .populate('vendorId', 'businessName logo coverImage address')
-      .populate('businessProfileId', 'company_name logo address is_verified')
+      .populate('vendorId', 'businessName logo coverImage category businessType address')
+      .populate('businessProfileId', 'company_name business_type logo cover_image address is_verified owners')
       .sort(sortQuery)
       .skip(skip)
       .limit(limit)
@@ -41,12 +41,22 @@ exports.getFeed = async (req, res, next) => {
     const total = await Product.countDocuments(productQuery);
 
     const items = products.map(p => {
-      const vendor = p.vendorId || p.businessProfileId || {};
-      const companyName = vendor.company_name || vendor.businessName || 'Natural Stone Supplier';
+      const v = p.vendorId || {};
+      const bp = p.businessProfileId || {};
+
+      const businessId = bp._id || v._id;
+      const companyName = bp.company_name || v.businessName || 'Natural Stone Supplier';
+      const businessType = bp.business_type || v.businessType || v.category || p.business_type || 'manufacturer';
+      const logo = bp.logo || bp.owners?.[0]?.photo || v.logo || null;
+      const coverImage = bp.cover_image || v.coverImage || null;
+      const isVerified = bp.is_verified !== undefined ? bp.is_verified : (v.is_verified || true);
+      const addr = bp.address || v.address || {};
+
       return {
         type: 'product',
         id: p._id,
         name: p.name,
+        business_profile_id: bp._id || null,
         is_sponsored: p.is_promoted || false,
         sponsored_badge: p.is_promoted ? 'Sponsored' : null,
         promotion_campaign_id: p.active_promotion_id || null,
@@ -56,16 +66,18 @@ exports.getFeed = async (req, res, next) => {
           name: p.category
         },
         business: {
-          id: vendor._id,
+          id: businessId,
+          business_profile_id: bp._id || null,
           name: companyName,
-          type: vendor.category || 'manufacturer',
-          verified: vendor.is_verified || true,
-          logo: vendor.logo
+          type: businessType,
+          verified: isVerified,
+          logo: logo,
+          cover_image: coverImage
         },
         location: {
-          state: vendor.address?.state || 'Rajasthan',
-          district: vendor.address?.district || vendor.address?.city || 'Jaipur',
-          area: vendor.address?.area || vendor.address?.line1 || 'Industrial Area'
+          state: addr?.state || 'Rajasthan',
+          district: addr?.district || addr?.city || 'Jaipur',
+          area: addr?.area || addr?.line1 || 'Industrial Area'
         },
         main_image: p.cover_image || p.images?.[0],
         images: p.images,

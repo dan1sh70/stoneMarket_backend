@@ -533,6 +533,24 @@ exports.updateProfile = async (req, res, next) => {
     }
 
     await profile.save();
+
+    // Keep Vendor collection in sync
+    try {
+      await Vendor.findOneAndUpdate(
+        { userId: req.user.id },
+        {
+          $set: {
+            businessName: profile.company_name,
+            logo: profile.logo || profile.owners?.[0]?.photo || null,
+            coverImage: profile.cover_image || null,
+            status: profile.status === 'active' ? 'active' : 'pending'
+          }
+        }
+      );
+    } catch (vErr) {
+      console.warn('Vendor sync warning (updateProfile trader):', vErr.message);
+    }
+
     return successResponse(res, 'Stone Trader profile updated successfully', profile);
   } catch (err) {
     next(err);
@@ -712,6 +730,17 @@ exports.uploadGalleryPhoto = async (req, res, next) => {
 
     profile.gallery_photos.push(photoData);
     await profile.save();
+
+    if (photoData.is_cover) {
+      try {
+        await Vendor.findOneAndUpdate(
+          { userId: req.user.id },
+          { $set: { coverImage: url } }
+        );
+      } catch (vErr) {
+        console.warn('Vendor sync warning (addGalleryPhoto trader):', vErr.message);
+      }
+    }
 
     const created = profile.gallery_photos[profile.gallery_photos.length - 1];
     return successResponse(res, 'Trading photo uploaded successfully', created, 201);

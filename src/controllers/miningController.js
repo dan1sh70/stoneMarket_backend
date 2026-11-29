@@ -152,7 +152,8 @@ exports.getMiningBusinesses = async (req, res, next) => {
       name: b.company_name,
       business_type: b.business_type,
       tagline: b.company_details?.substring(0, 50),
-      logo: b.owners?.[0]?.photo || null,
+      logo: b.logo || b.owners?.[0]?.photo || null,
+      cover_image: b.cover_image || null,
       location: b.address,
       verified: true
     }));

@@ -125,11 +125,21 @@ exports.getNationalTransports = async (req, res, next) => {
       const primaryContactPhone = p.owners?.[0]?.phone || null;
       const primaryContactWhatsapp = p.owners?.[0]?.whatsapp || primaryContactPhone;
 
+      const unifiedCoverImages = p.cover_image ? [p.cover_image] : (p.cover_images || []);
+      if (Array.isArray(p.cover_images)) {
+        p.cover_images.forEach(img => {
+          if (img && !unifiedCoverImages.includes(img)) unifiedCoverImages.push(img);
+        });
+      }
+
       return {
         id: p._id,
         company_name: p.company_name,
-        logo: p.owners?.[0]?.photo || null,
-        cover_images: p.cover_images || [],
+        logo: p.logo || p.owners?.[0]?.photo || null,
+        cover_image: p.cover_image || unifiedCoverImages[0] || null,
+        cover_images: unifiedCoverImages,
+        gallery_photos: p.gallery_photos || [],
+        gallery_videos: p.gallery_videos || [],
         is_verified: p.is_verified || p.verification_status === 'approved',
         verification_status: p.verification_status,
         transport_category: p.transport_category,
@@ -284,23 +294,36 @@ exports.getNationalAreaWise = async (req, res, next) => {
       .limit(limit)
       .lean();
 
-    const items = providers.map(p => ({
-      id: p._id,
-      company_name: p.company_name,
-      logo: p.owners?.[0]?.photo || null,
-      is_verified: p.is_verified || p.verification_status === 'approved',
-      location: {
-        city: p.address?.district,
-        state: p.address?.state
-      },
-      fleet_summary: p.fleet_summary,
-      has_all_india_permit: p.has_all_india_permit,
-      contact_actions: {
-        phone: p.owners?.[0]?.phone || null,
-        whatsapp: p.owners?.[0]?.whatsapp || p.owners?.[0]?.phone || null,
-        whatsapp_url: formatWhatsAppUrl(p.owners?.[0]?.whatsapp || p.owners?.[0]?.phone)
+    const items = providers.map(p => {
+      const unifiedCoverImages = p.cover_image ? [p.cover_image] : (p.cover_images || []);
+      if (Array.isArray(p.cover_images)) {
+        p.cover_images.forEach(img => {
+          if (img && !unifiedCoverImages.includes(img)) unifiedCoverImages.push(img);
+        });
       }
-    }));
+
+      return {
+        id: p._id,
+        company_name: p.company_name,
+        logo: p.logo || p.owners?.[0]?.photo || null,
+        cover_image: p.cover_image || unifiedCoverImages[0] || null,
+        cover_images: unifiedCoverImages,
+        gallery_photos: p.gallery_photos || [],
+        gallery_videos: p.gallery_videos || [],
+        is_verified: p.is_verified || p.verification_status === 'approved',
+        location: {
+          city: p.address?.district,
+          state: p.address?.state
+        },
+        fleet_summary: p.fleet_summary,
+        has_all_india_permit: p.has_all_india_permit,
+        contact_actions: {
+          phone: p.owners?.[0]?.phone || null,
+          whatsapp: p.owners?.[0]?.whatsapp || p.owners?.[0]?.phone || null,
+          whatsapp_url: formatWhatsAppUrl(p.owners?.[0]?.whatsapp || p.owners?.[0]?.phone)
+        }
+      };
+    });
 
     return res.status(200).json({
       success: true,
@@ -561,6 +584,9 @@ exports.getLocalNearby = async (req, res, next) => {
 
       return {
         id: v._id,
+        vehicle_id: v._id,
+        provider_id: v.providerId?._id || null,
+        provider_logo: v.providerId?.logo || v.providerId?.owners?.[0]?.photo || null,
         driver_name: v.driver_name || 'Verified Driver',
         provider_name: v.providerId?.company_name || 'Local Transport Service',
         vehicle_type: v.vehicleTypeId?.name || 'Local Truck',
@@ -737,13 +763,23 @@ exports.getProviderProfile = async (req, res, next) => {
       isFavorited = !!fav;
     }
 
+    const unifiedCoverImages = provider.cover_image ? [provider.cover_image] : (provider.cover_images || []);
+    if (Array.isArray(provider.cover_images)) {
+      provider.cover_images.forEach(img => {
+        if (img && !unifiedCoverImages.includes(img)) unifiedCoverImages.push(img);
+      });
+    }
+
     const profileData = {
       id: provider._id,
       company: {
         name: provider.company_name,
-        logo: provider.owners?.[0]?.photo || null,
-        cover_images: provider.cover_images || [],
-        gallery: provider.gallery || [],
+        logo: provider.logo || provider.owners?.[0]?.photo || null,
+        cover_image: provider.cover_image || unifiedCoverImages[0] || null,
+        cover_images: unifiedCoverImages,
+        gallery: provider.gallery_photos || provider.gallery || [],
+        gallery_photos: provider.gallery_photos || [],
+        gallery_videos: provider.gallery_videos || [],
         description: provider.company_details,
         established_year: provider.established_year,
         provider_type: provider.business_type,

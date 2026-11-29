@@ -106,8 +106,11 @@ exports.getShowrooms = async (req, res, next) => {
     const items = showrooms.map(s => ({
       id: s._id,
       name: s.company_name,
-      logo: s.owners?.[0]?.photo || null,
-      cover_image: "...", // Media gallery placeholder
+      logo: s.logo || s.owners?.[0]?.photo || null,
+      cover_image: s.cover_image || null,
+      cover_images: s.cover_image ? [s.cover_image] : (s.cover_images || []),
+      gallery_photos: s.gallery_photos || [],
+      gallery_videos: s.gallery_videos || [],
       short_description: s.company_details?.substring(0, 50) || 'Premium Showroom',
       state: s.address?.state,
       city: s.address?.district || s.address?.city,
@@ -159,15 +162,22 @@ exports.getShowroomProfile = async (req, res, next) => {
       id: profile._id,
       company: {
         name: profile.company_name,
-        logo: profile.owners?.[0]?.photo || null,
+        logo: profile.logo || profile.owners?.[0]?.photo || null,
+        cover_image: profile.cover_image || null,
+        cover_images: profile.cover_image ? [profile.cover_image] : (profile.cover_images || []),
+        gallery_photos: profile.gallery_photos || [],
+        gallery_videos: profile.gallery_videos || [],
         verified: profile.status === 'active',
         tagline: "Premium Stone Display Center",
         description: profile.company_details,
         established_year: profile.established_year
       },
       media: {
-        cover_image: "...",
-        gallery: [],
+        cover_image: profile.cover_image || null,
+        cover_images: profile.cover_image ? [profile.cover_image] : (profile.cover_images || []),
+        gallery: profile.gallery_photos || [],
+        gallery_photos: profile.gallery_photos || [],
+        gallery_videos: profile.gallery_videos || [],
         virtual_tour_url: profile.virtual_tour_url
       },
       location: {

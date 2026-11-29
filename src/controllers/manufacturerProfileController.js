@@ -402,6 +402,9 @@ exports.updateProfile = async (req, res, next) => {
         $set: {
           businessName: updated.company_name,
           description: updated.about_business || updated.company_details,
+          logo: updated.logo || updated.owners?.[0]?.photo,
+          coverImage: updated.cover_image,
+          status: updated.status === 'active' ? 'active' : 'pending',
           'address.line1': updated.address?.full_address,
           'address.city': updated.address?.district,
           'address.state': updated.address?.state,
@@ -1067,6 +1070,10 @@ exports.updateGalleryPhoto = async (req, res, next) => {
         profile.gallery_photos.forEach(p => { p.is_cover = false; });
         photo.is_cover = true;
         profile.cover_image = photo.url;
+        await Vendor.findOneAndUpdate(
+          { userId: req.user.id },
+          { $set: { coverImage: photo.url } }
+        );
       } else {
         photo.is_cover = false;
       }

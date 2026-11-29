@@ -309,6 +309,9 @@ async function updateProfile(req, res) {
       'gst_number',
       'email',
       'phone',
+      'logo',
+      'cover_image',
+      'cover_images',
       'established_year',
       'about_business',
       'short_description',
@@ -335,6 +338,10 @@ async function updateProfile(req, res) {
         }
       }
     });
+
+    if (req.body.cover_image && (!profile.cover_images || !profile.cover_images.includes(req.body.cover_image))) {
+      profile.cover_images = [req.body.cover_image, ...(profile.cover_images || [])];
+    }
 
     await profile.save();
 

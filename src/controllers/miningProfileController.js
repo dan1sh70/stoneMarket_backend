@@ -389,14 +389,17 @@ exports.updateProfile = async (req, res, next) => {
 
     // Also sync to Vendor table
     await Vendor.findOneAndUpdate(
-      { userId: req.user.id, businessType: 'mining' },
+      { userId: req.user.id },
       {
-        businessName: profile.company_name,
-        description: profile.about_business,
-        logo: profile.logo,
-        coverImage: profile.cover_image,
-        'address.state': profile.address?.state,
-        'address.city': profile.address?.district
+        $set: {
+          businessName: profile.company_name,
+          description: profile.about_business,
+          logo: profile.logo,
+          coverImage: profile.cover_image,
+          status: profile.status === 'active' ? 'active' : 'pending',
+          'address.state': profile.address?.state,
+          'address.city': profile.address?.district
+        }
       }
     );
 
@@ -777,7 +780,8 @@ exports.createProduct = async (req, res, next) => {
         businessName: profile.company_name,
         businessType: 'mining',
         contact: { phone: req.user.mobile, email: req.user.email },
-        category: 'Mining'
+        category: 'Mining',
+        status: 'active'
       });
     }
 
