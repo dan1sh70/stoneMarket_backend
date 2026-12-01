@@ -1421,8 +1421,8 @@ router.get('/gallery-colors', async (req, res) => {
 router.get('/gallery-colors/vendor-candidates', async (req, res) => {
   try {
     const vendors = await BusinessProfile.find({ status: 'active' })
-      .select('business_name category address contact_phone email business_type is_verified')
-      .sort({ business_name: 1 })
+      .select('company_name business_name category address contact_phone email business_type is_verified')
+      .sort({ company_name: 1 })
       .lean();
     return successResponse(res, 'Vendor candidates retrieved', vendors);
   } catch (err) {
