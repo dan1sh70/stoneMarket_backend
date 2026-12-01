@@ -1882,8 +1882,8 @@ router.get('/inquiry-routing-rules/candidates', async (req, res) => {
   try {
     const [vendors, stoneColors, serviceCategories] = await Promise.all([
       BusinessProfile.find({ status: 'active' })
-        .select('business_name category address contact_phone business_type is_verified email')
-        .sort({ business_name: 1 })
+        .select('company_name business_name category address contact_phone business_type is_verified email')
+        .sort({ company_name: 1 })
         .lean(),
       GraniteColor.find({ status: 'active' })
         .select('name image color_group origin')
