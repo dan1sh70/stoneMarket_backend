@@ -403,6 +403,19 @@ exports.getBuyerProfile = async (req, res, next) => {
       })),
       preferred_materials: buyer.preferred_materials || [],
       preferred_products: buyer.preferred_products || [],
+      owners: (buyer.owners || []).map(o => ({
+        _id: o._id,
+        name: o.name,
+        designation: o.designation,
+        phone: o.phone,
+        whatsapp: o.whatsapp,
+        photo: o.photo,
+        is_primary: o.is_primary
+      })),
+      contact: {
+        phone: buyer.owners?.[0]?.phone || buyer.phone || null,
+        whatsapp: buyer.owners?.[0]?.whatsapp || buyer.owners?.[0]?.phone || buyer.phone || null
+      },
       statistics: {
         requirement_count: totalRequirementsCount,
         rating: buyer.rating || 0,

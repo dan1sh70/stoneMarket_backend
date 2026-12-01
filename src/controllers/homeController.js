@@ -28,9 +28,9 @@ exports.getBanners = async (req, res, next) => {
       mobile_image: b.mobile_image || b.image,
       start_date: b.start_date,
       end_date: b.end_date,
-      button: b.target_type !== 'none' ? {
+      button: (b.target_type !== 'none' || (b.button_url && b.button_url.trim() !== '')) ? {
         text: b.button_text,
-        type: b.target_type,
+        type: b.target_type !== 'none' ? b.target_type : 'external',
         id: b.target_id,
         url: b.button_url
       } : null

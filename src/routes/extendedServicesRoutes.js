@@ -93,6 +93,8 @@ function buildServiceRouter(controller, createSchema, updateSchema, resourcePlur
   // 4. Contacts
   router.get('/contacts', controller.getContacts);
   router.post('/contacts', validate(serviceContactSchema), controller.addContact);
+  router.put('/contacts/:id', validate(serviceContactSchema), controller.updateContact);
+  router.delete('/contacts/:id', controller.deleteContact);
 
   // 5. Gallery
   router.get('/gallery', controller.getGallery);

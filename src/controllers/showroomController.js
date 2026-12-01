@@ -200,9 +200,18 @@ exports.getShowroomProfile = async (req, res, next) => {
         team_size_max: profile.team_size_max || 15,
         brands_available: profile.brands?.length || 0
       },
+      owners: (profile.owners || []).map(o => ({
+        _id: o._id,
+        name: o.name,
+        designation: o.designation,
+        phone: o.phone,
+        whatsapp: o.whatsapp,
+        photo: o.photo,
+        is_primary: o.is_primary
+      })),
       contact: {
-        phone: profile.owners?.[0]?.phone,
-        whatsapp: profile.owners?.[0]?.whatsapp
+        phone: profile.owners?.[0]?.phone || null,
+        whatsapp: profile.owners?.[0]?.whatsapp || profile.owners?.[0]?.phone || null
       },
       working_hours: profile.working_hours || {},
       categories: profile.showroom_product_types || [],

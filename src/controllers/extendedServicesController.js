@@ -589,6 +589,46 @@ function createServiceModuleController(serviceTypeKey) {
       }
     },
 
+    async updateContact(req, res) {
+      try {
+        const userId = req.user.userId || req.user.id || req.user._id;
+        const profile = await getServiceBusinessProfile(userId, serviceTypeKey);
+        if (!profile) return errorResponse(res, 'Profile not found', null, 404);
+
+        const contact = (profile.owners || []).id(req.params.id);
+        if (!contact) return errorResponse(res, 'Contact not found', null, 404);
+
+        if (req.body.is_primary) {
+          profile.owners.forEach(o => { o.is_primary = false; });
+        }
+
+        Object.assign(contact, req.body);
+        await profile.save();
+
+        return successResponse(res, 'Contact updated successfully', profile.owners);
+      } catch (error) {
+        return errorResponse(res, error.message, error, 500);
+      }
+    },
+
+    async deleteContact(req, res) {
+      try {
+        const userId = req.user.userId || req.user.id || req.user._id;
+        const profile = await getServiceBusinessProfile(userId, serviceTypeKey);
+        if (!profile) return errorResponse(res, 'Profile not found', null, 404);
+
+        const contact = (profile.owners || []).id(req.params.id);
+        if (!contact) return errorResponse(res, 'Contact not found', null, 404);
+
+        profile.owners.pull(req.params.id);
+        await profile.save();
+
+        return successResponse(res, 'Contact deleted successfully', profile.owners);
+      } catch (error) {
+        return errorResponse(res, error.message, error, 500);
+      }
+    },
+
     // 5. GALLERY
     async getGallery(req, res) {
       try {

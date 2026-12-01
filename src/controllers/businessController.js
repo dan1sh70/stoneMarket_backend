@@ -7,6 +7,7 @@ exports.getBusinessProfile = async (req, res, next) => {
     const profile = await BusinessProfile.findById(req.params.id)
       .populate('service_categories', 'name slug icon')
       .populate('granite_colors', 'name hex')
+      .populate('userId', 'mobile phone email')
       .lean();
 
     if (!profile || profile.status !== 'active') {
@@ -31,6 +32,19 @@ exports.getBusinessProfile = async (req, res, next) => {
       }).limit(10).lean();
     }
 
+    const owners = (profile.owners || []).map(o => ({
+      _id: o._id,
+      name: o.name,
+      designation: o.designation,
+      phone: o.phone,
+      whatsapp: o.whatsapp,
+      photo: o.photo,
+      is_primary: o.is_primary
+    }));
+
+    const fallbackPhone = profile.owners?.[0]?.phone || profile.phone || profile.userId?.mobile || profile.userId?.phone || null;
+    const fallbackWhatsapp = profile.owners?.[0]?.whatsapp || profile.whatsapp || fallbackPhone;
+
     const publicProfile = {
       id: profile._id,
       name: profile.company_name,
@@ -42,10 +56,22 @@ exports.getBusinessProfile = async (req, res, next) => {
       cover_images: profile.cover_image ? [profile.cover_image] : (profile.cover_images || []),
       gallery_photos: profile.gallery_photos || [],
       gallery_videos: profile.gallery_videos || [],
+      owners,
       contact: {
-        phone: profile.owners?.[0]?.phone,
-        whatsapp: profile.owners?.[0]?.whatsapp,
+        phone: fallbackPhone,
+        whatsapp: fallbackWhatsapp,
       },
+      established_year: profile.established_year || null,
+      gst_number: profile.gst_number || null,
+      iec_number: profile.iec_number || null,
+      ec_number: profile.ec_number || null,
+      premises_status: profile.premises_status || null,
+      factory_type: profile.factory_type || null,
+      factory_timings: profile.factory_timings || null,
+      working_hours: profile.working_hours || null,
+      monthly_capacity: profile.monthly_capacity || null,
+      machines: profile.machines || [],
+      granite_colors: profile.granite_colors || [],
       services: profile.service_categories,
       products: products.map(p => ({
         id: p._id,

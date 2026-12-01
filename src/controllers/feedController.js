@@ -31,8 +31,8 @@ exports.getFeed = async (req, res, next) => {
     if (sort === 'most_interested') sortQuery = { is_promoted: -1, promotion_priority: -1, views: -1 };
 
     const products = await Product.find(productQuery)
-      .populate('vendorId', 'businessName logo coverImage category businessType address')
-      .populate('businessProfileId', 'company_name business_type logo cover_image address is_verified owners')
+      .populate('vendorId', 'userId businessName logo coverImage category businessType address phone')
+      .populate('businessProfileId', 'company_name business_type logo cover_image address is_verified owners phone')
       .sort(sortQuery)
       .skip(skip)
       .limit(limit)
@@ -40,9 +40,25 @@ exports.getFeed = async (req, res, next) => {
 
     const total = await Product.countDocuments(productQuery);
 
+    // Resolve missing businessProfileId via Vendor.userId so View Profile never gets a Vendor._id 404
+    const missingBpUserIds = products
+      .filter(p => !p.businessProfileId && p.vendorId?.userId)
+      .map(p => p.vendorId.userId);
+
+    const bpByUserId = {};
+    if (missingBpUserIds.length > 0) {
+      const BusinessProfile = require('../models/BusinessProfile');
+      const resolvedBps = await BusinessProfile.find({ userId: { $in: missingBpUserIds } })
+        .select('userId company_name business_type logo cover_image address is_verified owners phone')
+        .lean();
+      resolvedBps.forEach(bp => {
+        bpByUserId[bp.userId.toString()] = bp;
+      });
+    }
+
     const items = products.map(p => {
       const v = p.vendorId || {};
-      const bp = p.businessProfileId || {};
+      const bp = p.businessProfileId || (v.userId ? bpByUserId[v.userId.toString()] : null) || {};
 
       const businessId = bp._id || v._id;
       const companyName = bp.company_name || v.businessName || 'Natural Stone Supplier';
@@ -51,6 +67,11 @@ exports.getFeed = async (req, res, next) => {
       const coverImage = bp.cover_image || v.coverImage || null;
       const isVerified = bp.is_verified !== undefined ? bp.is_verified : (v.is_verified || true);
       const addr = bp.address || v.address || {};
+      const owners = bp.owners || [];
+      const contact = {
+        phone: owners[0]?.phone || bp.phone || v.phone || null,
+        whatsapp: owners[0]?.whatsapp || owners[0]?.phone || bp.phone || v.phone || null
+      };
 
       return {
         type: 'product',
@@ -67,12 +88,16 @@ exports.getFeed = async (req, res, next) => {
         },
         business: {
           id: businessId,
+          business_id: businessId,
           business_profile_id: bp._id || null,
           name: companyName,
           type: businessType,
+          vendor_type: businessType,
           verified: isVerified,
           logo: logo,
-          cover_image: coverImage
+          cover_image: coverImage,
+          owners,
+          contact
         },
         location: {
           state: addr?.state || 'Rajasthan',
