@@ -100,7 +100,7 @@ exports.getBusinessProfile = async (req, res, next) => {
         ...serviceItems.map(s => ({
           id: s._id,
           name: s.service_name,
-          price: s.price || s.rate || 0,
+          price: s.service_price || s.price || s.rate || 0,
           unit: s.pricing_unit || 'Per Blade',
           image: s.cover_image || s.images?.[0] || null
         }))

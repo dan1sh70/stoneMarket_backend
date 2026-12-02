@@ -5,7 +5,7 @@ const { successResponse, errorResponse } = require('../utils/apiResponse');
 exports.getFeed = async (req, res, next) => {
   try {
     const { 
-      category_id, service_category_id, 
+      category_id, service_category_id, type,
       state, district, area, search, sort = 'latest', 
       page = 1, per_page = 20 
     } = req.query;
@@ -201,7 +201,7 @@ exports.getFeed = async (req, res, next) => {
           description: s.description || ''
         },
         commercial: {
-          price: s.price || s.rate || 0,
+          price: s.service_price || s.price || s.rate || 0,
           currency: 'INR',
           unit: s.pricing_unit || 'Per Blade'
         }
