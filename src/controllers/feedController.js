@@ -137,19 +137,92 @@ exports.getFeed = async (req, res, next) => {
       };
     });
 
+    // Also query active service items (e.g. BrazingService) when not filtering strictly by non-service types
+    let brazingServices = [];
+    if (!type || type === 'all' || type === 'service_provider' || type === 'brazing_service') {
+      try {
+        const BrazingService = require('../models/BrazingService');
+        const serviceQuery = { status: 'active' };
+        if (search) {
+          serviceQuery.service_name = { $regex: search, $options: 'i' };
+        }
+        brazingServices = await BrazingService.find(serviceQuery)
+          .populate('providerId', 'company_name business_type logo cover_image address is_verified owners phone')
+          .sort({ createdAt: -1 })
+          .limit(limit)
+          .lean();
+      } catch (e) {
+        brazingServices = [];
+      }
+    }
+
+    const serviceFeedItems = brazingServices.map(s => {
+      const bp = s.providerId || {};
+      const owners = bp.owners || [];
+      const addr = bp.address || {};
+      return {
+        type: 'service',
+        id: s._id,
+        name: s.service_name,
+        business_profile_id: bp._id || null,
+        is_sponsored: false,
+        sponsored_badge: null,
+        promotion_campaign_id: null,
+        priority_score: 0,
+        category: {
+          id: 'brazing',
+          name: s.brazing_service_type || 'Brazing Service'
+        },
+        business: {
+          id: bp._id || s.providerId,
+          business_id: bp._id || s.providerId,
+          business_profile_id: bp._id || null,
+          name: bp.company_name || 'Service Provider',
+          type: bp.business_type || 'brazing_service',
+          vendor_type: bp.business_type || 'brazing_service',
+          verified: bp.is_verified || false,
+          logo: bp.logo || owners[0]?.photo || null,
+          cover_image: bp.cover_image || null,
+          owners,
+          contact: {
+            phone: owners[0]?.phone || bp.phone || null,
+            whatsapp: owners[0]?.whatsapp || owners[0]?.phone || bp.phone || null
+          }
+        },
+        location: {
+          state: addr?.state || 'Rajasthan',
+          district: addr?.district || addr?.city || 'Jaipur',
+          area: addr?.area || 'Industrial Area'
+        },
+        main_image: s.cover_image || s.images?.[0] || null,
+        images: s.images || [],
+        post: {
+          title: s.service_name,
+          description: s.description || ''
+        },
+        commercial: {
+          price: s.price || s.rate || 0,
+          currency: 'INR',
+          unit: s.pricing_unit || 'Per Blade'
+        }
+      };
+    });
+
+    const combinedItems = [...items, ...serviceFeedItems];
+
     return res.status(200).json({
       success: true,
       message: 'Feed retrieved successfully',
       data: {
-        items
+        items: combinedItems
       },
       errors: null,
       meta: {
         pagination: {
           current_page: parseInt(page),
           per_page: limit,
-          total,
-          last_page: Math.ceil(total / limit)
+          total: total + serviceFeedItems.length,
+          last_page: Math.ceil((total + serviceFeedItems.length) / limit)
         }
       }
     });

@@ -398,14 +398,7 @@ async function getManufacturerProfile(userId) {
         daily_segment_production_capacity: '15,000+ Segments / Day',
         custom_matrix_formulation: 'Proprietary Cobalt-Bronze Matrix for Hard South Black Granite',
         laser_welding_facility: 'Automated 6-Axis Robotic German Laser Welding Line',
-        address: {
-          state: 'Rajasthan',
-          district: 'Udaipur',
-          area: 'Sukher Industrial Area',
-          full_address: 'Plot 88-90, Phase II, Sukher Industrial Area, Udaipur, Rajasthan 313001',
-          postal_code: '313001',
-          country: 'India'
-        },
+        address: {},
         rating: 4.9,
         review_count: 58,
         status: 'active',

@@ -304,9 +304,24 @@ exports.resendOTP = async (req, res, next) => {
 // @access  Private
 exports.getMe = async (req, res, next) => {
   try {
-    const user = await User.findById(req.user.id).select('-password -otp');
+    const user = await User.findById(req.user.id).select('-password -otp').lean();
     if (!user) return errorResponse(res, 'User not found', null, 404);
-    return successResponse(res, 'User profile retrieved successfully', user);
+
+    const BusinessProfile = require('../models/BusinessProfile');
+    const profile = await BusinessProfile.findOne({ userId: user._id })
+      .populate('service_categories', 'name slug icon')
+      .select('business_type business_subcategory service_categories company_name')
+      .lean();
+
+    const firstService = profile?.service_categories?.[0] || null;
+    const enrichedUser = {
+      ...user,
+      business_subcategory: profile?.business_subcategory || firstService?.name || null,
+      service_category: firstService ? { id: firstService._id, name: firstService.name, slug: firstService.slug, icon: firstService.icon } : null,
+      service_categories: (profile?.service_categories || []).map(s => ({ id: s._id, name: s.name, slug: s.slug, icon: s.icon }))
+    };
+
+    return successResponse(res, 'User profile retrieved successfully', enrichedUser);
   } catch (err) {
     next(err);
   }

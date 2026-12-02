@@ -127,7 +127,9 @@ exports.submitRegistration = async (req, res, next) => {
       monthly_capacity: step1.monthly_capacity_ton || step1.monthly_capacity_sqf,
       machines: step1.machines,
       working_times: step1.working_times,
-      service_categories: step1.service_category_id ? [step1.service_category_id] : [],
+      service_categories: Array.isArray(step1.service_categories) && step1.service_categories.length > 0
+        ? step1.service_categories
+        : (step1.service_category_id ? [step1.service_category_id] : []),
       
       // Step 2 mapping
       owners,

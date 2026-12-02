@@ -15,21 +15,32 @@ exports.getBusinessProfile = async (req, res, next) => {
     }
 
     // Determine type to fetch related products or services if necessary
-    // Here we fetch their products if they are product-based
     let products = [];
-    if (['mining', 'manufacturer', 'showroom', 'trader'].includes(profile.business_type)) {
-      const Vendor = require('../models/Vendor');
-      const vendor = await Vendor.findOne({ userId: profile.userId });
-      
-      const productOrConditions = [
-        { businessProfileId: profile._id },
-        ...(vendor ? [{ vendorId: vendor._id }] : [])
-      ];
+    const Vendor = require('../models/Vendor');
+    const vendor = await Vendor.findOne({ userId: profile.userId });
 
-      products = await Product.find({
-        $or: productOrConditions,
-        status: 'active'
-      }).limit(10).lean();
+    const productOrConditions = [
+      { businessProfileId: profile._id },
+      ...(vendor ? [{ vendorId: vendor._id }] : [])
+    ];
+
+    products = await Product.find({
+      $or: productOrConditions,
+      status: 'active'
+    }).limit(20).lean();
+
+    // Fallback to service-specific collection (e.g. BrazingService) if no Product entries exist
+    let serviceItems = [];
+    if (products.length === 0) {
+      try {
+        const BrazingService = require('../models/BrazingService');
+        serviceItems = await BrazingService.find({
+          $or: [{ providerId: profile._id }, { userId: profile.userId }],
+          status: 'active'
+        }).limit(20).lean();
+      } catch (e) {
+        // ignore if model not applicable
+      }
     }
 
     const owners = (profile.owners || []).map(o => ({
@@ -72,14 +83,28 @@ exports.getBusinessProfile = async (req, res, next) => {
       monthly_capacity: profile.monthly_capacity || null,
       machines: profile.machines || [],
       granite_colors: profile.granite_colors || [],
-      services: profile.service_categories,
-      products: products.map(p => ({
-        id: p._id,
-        name: p.name,
-        price: p.priceRange?.min || p.price || p.selling_price,
-        unit: p.priceRange?.unit || p.pricing_unit,
-        image: p.cover_image || p.images?.[0]
+      services: (profile.service_categories || []).map(s => ({
+        id: s._id,
+        name: s.name,
+        slug: s.slug,
+        icon: s.icon
       })),
+      products: [
+        ...products.map(p => ({
+          id: p._id,
+          name: p.name,
+          price: p.priceRange?.min || p.price || p.selling_price,
+          unit: p.priceRange?.unit || p.pricing_unit,
+          image: p.cover_image || p.images?.[0]
+        })),
+        ...serviceItems.map(s => ({
+          id: s._id,
+          name: s.service_name,
+          price: s.price || s.rate || 0,
+          unit: s.pricing_unit || 'Per Blade',
+          image: s.cover_image || s.images?.[0] || null
+        }))
+      ],
       verified: true
     };
 
