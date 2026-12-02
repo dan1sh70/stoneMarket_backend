@@ -382,6 +382,8 @@ async function updateProfile(req, res) {
       'gst_number',
       'email',
       'phone',
+      'logo',
+      'cover_image',
       'established_year',
       'about_business',
       'short_description',

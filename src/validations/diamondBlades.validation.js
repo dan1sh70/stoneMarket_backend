@@ -5,6 +5,8 @@ const updateDiamondBladesProfileSchema = Joi.object({
   gst_number: Joi.string().trim().uppercase().allow('', null),
   email: Joi.string().email().allow('', null),
   phone: Joi.string().trim().allow('', null),
+  logo: Joi.string().trim().allow('', null),
+  cover_image: Joi.string().trim().allow('', null),
   established_year: Joi.number().integer().min(1900).max(new Date().getFullYear()),
   about_business: Joi.string().trim().allow('', null),
   short_description: Joi.string().trim().allow('', null),
