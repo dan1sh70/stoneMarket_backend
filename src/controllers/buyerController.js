@@ -22,11 +22,13 @@ const buildBuyerMatchQuery = async (params) => {
     product,
     requirement,
     verified,
+    colour_id,
     search,
     min_rating
   } = params;
 
   let query = { business_type: 'buyer', status: 'active' };
+  if (colour_id) query.granite_colors = colour_id;
   const andConditions = [];
 
   if (search) {

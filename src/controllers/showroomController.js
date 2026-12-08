@@ -80,7 +80,7 @@ exports.getCities = async (req, res, next) => {
 // 5 & 6. Get Showrooms (Listing / Filter / Search)
 exports.getShowrooms = async (req, res, next) => {
   try {
-    const { product_type, state, district, city, area, verified, property_status, business_type, search, rating, page = 1, per_page = 20 } = req.query;
+    const { product_type, state, district, city, area, verified, property_status, business_type, colour_id, search, rating, page = 1, per_page = 20 } = req.query;
     const limit = parseInt(per_page);
     const skip = (parseInt(page) - 1) * limit;
 
@@ -88,6 +88,7 @@ exports.getShowrooms = async (req, res, next) => {
 
     if (search) query.$text = { $search: search };
     if (product_type) query.showroom_product_types = product_type;
+    if (colour_id) query.granite_colors = colour_id;
     if (state) query['address.state'] = { $regex: new RegExp(state, 'i') };
     if (city || district) query['address.district'] = { $regex: new RegExp(city || district, 'i') };
     if (area) query['address.area'] = { $regex: new RegExp(area, 'i') };

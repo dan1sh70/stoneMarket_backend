@@ -82,7 +82,7 @@ exports.getCities = async (req, res, next) => {
 // 5 & 6. Get Traders (Listing / Filter / Search)
 exports.getTraders = async (req, res, next) => {
   try {
-    const { category, state, district, city, area, verified, trader_type, property_status, search, page = 1, per_page = 20 } = req.query;
+    const { category, state, district, city, area, verified, trader_type, property_status, colour_id, search, page = 1, per_page = 20 } = req.query;
     const limit = parseInt(per_page);
     const skip = (parseInt(page) - 1) * limit;
 
@@ -90,6 +90,7 @@ exports.getTraders = async (req, res, next) => {
 
     if (search) query.$text = { $search: search };
     if (category) query.trader_categories = category;
+    if (colour_id) query.granite_colors = colour_id;
     if (state) query['address.state'] = { $regex: new RegExp(state, 'i') };
     if (city || district) query['address.district'] = { $regex: new RegExp(city || district, 'i') };
     if (area) query['address.area'] = { $regex: new RegExp(area, 'i') };

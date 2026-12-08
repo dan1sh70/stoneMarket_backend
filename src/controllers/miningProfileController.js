@@ -19,7 +19,9 @@ async function getMiningProfile(userId) {
   let profile = await BusinessProfile.findOne({
     userId,
     business_type: 'mining'
-  });
+  })
+    .populate('granite_colors', 'name image')
+    .populate('mining_categories', 'name');
 
   if (!profile) {
     const user = await User.findById(userId);
@@ -775,9 +777,14 @@ exports.createProduct = async (req, res, next) => {
 
     let vendor = await Vendor.findOne({ userId: req.user.id });
     if (!vendor) {
+      const baseSlug = (profile.company_name || 'mining')
+        .toLowerCase()
+        .replace(/[^a-z0-9]+/g, '-')
+        .replace(/(^-|-$)/g, '');
       vendor = await Vendor.create({
         userId: req.user.id,
         businessName: profile.company_name,
+        slug: `${baseSlug}-${Date.now().toString(36)}`,
         businessType: 'mining',
         contact: { phone: req.user.mobile, email: req.user.email },
         category: 'Mining',

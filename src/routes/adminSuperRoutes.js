@@ -799,8 +799,9 @@ router.put('/businesses/:id/verify', async (req, res) => {
     else if (is_verified === true) update.verification_status = 'approved';
     else if (is_verified === false) update.verification_status = 'rejected';
 
-    if (update.is_verified) {
+    if (update.is_verified === true || update.verification_status === 'approved') {
       update.verified_at = new Date();
+      update.status = 'active';
     }
 
     const updated = await BusinessProfile.findByIdAndUpdate(

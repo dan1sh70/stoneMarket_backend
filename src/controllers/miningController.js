@@ -128,9 +128,47 @@ exports.searchMiningLocations = async (req, res, next) => {
   }
 };
 
+exports.getMiningColours = async (req, res, next) => {
+  try {
+    const stateFilter = req.query.state || req.query.state_id;
+    const query = { business_type: 'mining', status: 'active' };
+    if (stateFilter) {
+      query['address.state'] = { $regex: new RegExp(`^${stateFilter}$`, 'i') };
+    }
+
+    const profiles = await BusinessProfile.find(query)
+      .select('granite_colors')
+      .populate('granite_colors', 'name image')
+      .lean();
+
+    const colourMap = new Map();
+    for (const p of profiles) {
+      for (const c of (p.granite_colors || [])) {
+        if (!c || !c._id) continue;
+        const key = c._id.toString();
+        if (!colourMap.has(key)) {
+          colourMap.set(key, {
+            id: c._id,
+            name: c.name,
+            image: c.image || null,
+            mining_count: 1
+          });
+        } else {
+          colourMap.get(key).mining_count += 1;
+        }
+      }
+    }
+
+    const items = Array.from(colourMap.values()).sort((a, b) => b.mining_count - a.mining_count);
+    return successResponse(res, 'Mining colours retrieved successfully', { items });
+  } catch (err) {
+    next(err);
+  }
+};
+
 exports.getMiningBusinesses = async (req, res, next) => {
   try {
-    const { mining_category_id, state_id, district_id, search, page = 1, per_page = 20 } = req.query;
+    const { mining_category_id, state_id, district_id, colour_id, search, page = 1, per_page = 20 } = req.query;
     
     const limit = parseInt(per_page);
     const skip = (parseInt(page) - 1) * limit;
@@ -138,9 +176,11 @@ exports.getMiningBusinesses = async (req, res, next) => {
     let query = { business_type: 'mining', status: 'active' };
     
     if (search) query.$text = { $search: search };
-    if (state_id) query['address.state'] = state_id; // Naive map
+    if (state_id) query['address.state'] = { $regex: new RegExp(`^${state_id}$`, 'i') };
+    if (colour_id) query.granite_colors = colour_id;
     
     const businesses = await BusinessProfile.find(query)
+      .populate('granite_colors', 'name image')
       .skip(skip)
       .limit(limit)
       .lean();
@@ -154,6 +194,7 @@ exports.getMiningBusinesses = async (req, res, next) => {
       tagline: b.company_details?.substring(0, 50),
       logo: b.logo || b.owners?.[0]?.photo || null,
       cover_image: b.cover_image || null,
+      granite_colors: (b.granite_colors || []).map(c => ({ id: c._id, name: c.name, image: c.image || null })),
       location: b.address,
       verified: true
     }));

@@ -3,7 +3,7 @@ const mongoose = require('mongoose');
 const vendorSchema = new mongoose.Schema({
   userId: { type: mongoose.Schema.Types.ObjectId, ref: 'User', required: true, unique: true },
   businessName: { type: String, required: true, index: true },
-  slug: { type: String, unique: true },
+  slug: { type: String, unique: true, sparse: true },
   category: {
     type: String,
     enum: [
