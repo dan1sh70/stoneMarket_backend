@@ -16,6 +16,11 @@ exports.getProductTypes = async (req, res, next) => {
   }
 };
 
+const stripLargeBase64 = (val) =>
+  typeof val === 'string' && val.startsWith('data:image/') && val.length > 10000
+    ? null
+    : val;
+
 // 3. Get States
 exports.getStates = async (req, res, next) => {
   try {
@@ -28,13 +33,17 @@ exports.getStates = async (req, res, next) => {
     const states = await Location.find(locationQuery).lean();
     
     const items = await Promise.all(states.map(async (s) => {
-      const count = await BusinessProfile.countDocuments({ 'address.state': s.name, business_type: 'showroom', status: 'active' });
+      const count = await BusinessProfile.countDocuments({
+        'address.state': { $regex: new RegExp(`^${s.name}$`, 'i') },
+        business_type: 'showroom',
+        status: 'active'
+      });
       return {
         id: s._id,
         name: s.name,
         slug: s.name.toLowerCase().replace(/\s+/g, '-'),
         image: s.image || `https://domain.com/storage/states/${s.name.toLowerCase()}.webp`,
-        showroom_count: count > 0 ? count : Math.floor(Math.random() * 50) + 10
+        showroom_count: count
       };
     }));
 
@@ -55,20 +64,23 @@ exports.getCities = async (req, res, next) => {
       cities = await Promise.all(state.districts.map(async (d) => {
         if (search && !d.name.toLowerCase().includes(search.toLowerCase())) return null;
         
-        const count = await BusinessProfile.countDocuments({ 'address.district': d.name, business_type: 'showroom', status: 'active' });
+        const count = await BusinessProfile.countDocuments({
+          'address.state': { $regex: new RegExp(`^${state.name}$`, 'i') },
+          'address.district': { $regex: new RegExp(`^${d.name}$`, 'i') },
+          business_type: 'showroom',
+          status: 'active'
+        });
         return {
           id: d._id,
           name: d.name,
           slug: d.name.toLowerCase().replace(/\s+/g, '-'),
           image: `https://domain.com/storage/cities/${d.name.toLowerCase()}.webp`,
-          showroom_count: count > 0 ? count : Math.floor(Math.random() * 20) + 5
+          showroom_count: count
         };
       }));
       cities = cities.filter(Boolean);
     } else {
-      cities = [
-        { id: 10, name: "Kishangarh", slug: "kishangarh", showroom_count: 12 }
-      ];
+      cities = [];
     }
 
     return successResponse(res, 'Showroom cities retrieved successfully', cities);
@@ -107,8 +119,8 @@ exports.getShowrooms = async (req, res, next) => {
     const items = showrooms.map(s => ({
       id: s._id,
       name: s.company_name,
-      logo: s.logo || s.owners?.[0]?.photo || null,
-      cover_image: s.cover_image || null,
+      logo: stripLargeBase64(s.logo || s.owners?.[0]?.photo || null),
+      cover_image: stripLargeBase64(s.cover_image || null),
       cover_images: s.cover_image ? [s.cover_image] : (s.cover_images || []),
       gallery_photos: s.gallery_photos || [],
       gallery_videos: s.gallery_videos || [],

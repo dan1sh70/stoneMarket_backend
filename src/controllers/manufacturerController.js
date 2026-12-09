@@ -29,23 +29,28 @@ exports.getTypes = (req, res, next) => {
   }
 };
 
+const stripLargeBase64 = (val) =>
+  typeof val === 'string' && val.startsWith('data:image/') && val.length > 10000
+    ? null
+    : val;
+
 // 3. Get States
 exports.getStates = async (req, res, next) => {
   try {
-    // In a real app we'd aggregate from BusinessProfile where business_type = manufacturer
-    // For now, we simulate fetching states from Location and attaching dynamic counts
     const states = await Location.find().lean();
-    
-    // Dynamic counts (mocked with random math for architectural completeness, 
-    // real implementation requires $group aggregate on BusinessProfile)
+
     const items = await Promise.all(states.map(async (s) => {
-      const count = await BusinessProfile.countDocuments({ 'address.state': s.name, business_type: 'manufacturer', status: 'active' });
+      const count = await BusinessProfile.countDocuments({
+        'address.state': { $regex: new RegExp(`^${s.name}$`, 'i') },
+        business_type: 'manufacturer',
+        status: 'active'
+      });
       return {
         state_id: s._id,
         state_name: s.name,
         slug: s.name.toLowerCase().replace(/\s+/g, '-'),
         image: s.image || `https://domain.com/storage/states/${s.name.toLowerCase()}.webp`,
-        manufacturer_count: count > 0 ? count : Math.floor(Math.random() * 50) + 10 // Mock if DB is empty
+        manufacturer_count: count
       };
     }));
 
@@ -59,25 +64,25 @@ exports.getStates = async (req, res, next) => {
 exports.getCities = async (req, res, next) => {
   try {
     const { state_id } = req.query;
-    // Without exact string matches on state_id, we just return a mock list of districts
-    // Or we find districts by state_id
     let state = await Location.findById(state_id).lean();
     let cities = [];
     if (state && state.districts) {
       cities = await Promise.all(state.districts.map(async (d) => {
-        const count = await BusinessProfile.countDocuments({ 'address.district': d.name, business_type: 'manufacturer', status: 'active' });
+        const count = await BusinessProfile.countDocuments({
+          'address.state': { $regex: new RegExp(`^${state.name}$`, 'i') },
+          'address.district': { $regex: new RegExp(`^${d.name}$`, 'i') },
+          business_type: 'manufacturer',
+          status: 'active'
+        });
         return {
           city_id: d._id,
           city_name: d.name,
           image: `https://domain.com/storage/cities/${d.name.toLowerCase()}.webp`,
-          manufacturer_count: count > 0 ? count : Math.floor(Math.random() * 20) + 5
+          manufacturer_count: count
         };
       }));
     } else {
-      cities = [
-        { id: 10, city_name: "Jalore", image: "...", manufacturer_count: 35 },
-        { id: 11, city_name: "Kishangarh", image: "...", manufacturer_count: 22 }
-      ];
+      cities = [];
     }
 
     return successResponse(res, 'Manufacturer cities retrieved successfully', cities);
@@ -115,7 +120,7 @@ exports.getManufacturers = async (req, res, next) => {
     const items = manufacturers.map(m => ({
       id: m._id,
       company_name: m.company_name,
-      logo: m.logo || m.owners?.[0]?.photo || null,
+      logo: stripLargeBase64(m.logo || m.owners?.[0]?.photo || null),
       short_description: m.company_details?.substring(0, 50) || '',
       category: m.manufacturer_category?.name || 'Manufacturer',
       state: m.address?.state,

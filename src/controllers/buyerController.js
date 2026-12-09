@@ -224,6 +224,11 @@ exports.getCities = async (req, res, next) => {
   }
 };
 
+const stripLargeBase64 = (val) =>
+  typeof val === 'string' && val.startsWith('data:image/') && val.length > 10000
+    ? null
+    : val;
+
 // 3. Get Verified Buyer Listing (Search, Filter, Pagination)
 // GET /api/buyers
 exports.getBuyers = async (req, res, next) => {
@@ -255,8 +260,8 @@ exports.getBuyers = async (req, res, next) => {
       return {
         id: b._id,
         name: b.company_name,
-        logo: b.logo || b.owners?.[0]?.photo || null,
-        cover_image: b.cover_image || null,
+        logo: stripLargeBase64(b.logo || b.owners?.[0]?.photo || null),
+        cover_image: stripLargeBase64(b.cover_image || null),
         cover_images: b.cover_image ? [b.cover_image] : (b.cover_images || []),
         gallery_photos: b.gallery_photos || [],
         gallery_videos: b.gallery_videos || [],

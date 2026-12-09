@@ -89,20 +89,29 @@ exports.getMiningCategories = async (req, res, next) => {
   }
 };
 
+const stripLargeBase64 = (val) =>
+  typeof val === 'string' && val.startsWith('data:image/') && val.length > 10000
+    ? null
+    : val;
+
 exports.getMiningStates = async (req, res, next) => {
   try {
-    // Ideally we would aggregate BusinessProfile to find which states have businesses
-    // For now we simulate this by grabbing all Locations and attaching counts
     const states = await Location.find().lean();
-    
-    // Example format mapping
-    const items = states.map(s => ({
-      state_id: s._id,
-      name: s.name,
-      slug: s.name.toLowerCase().replace(/\s+/g, '-'),
-      image: s.image || `https://pub-8d7237dfc89b40bfb4e6ab2aeeeb1ab5.r2.dev/categories/granite-mining.jpg`,
-      business_count: Math.floor(Math.random() * 100) + 1, // Simulated count
-      label: "View Mining Suppliers"
+
+    const items = await Promise.all(states.map(async (s) => {
+      const count = await BusinessProfile.countDocuments({
+        business_type: 'mining',
+        status: 'active',
+        'address.state': { $regex: new RegExp(`^${s.name}$`, 'i') }
+      });
+      return {
+        state_id: s._id,
+        name: s.name,
+        slug: s.name.toLowerCase().replace(/\s+/g, '-'),
+        image: s.image || `https://pub-8d7237dfc89b40bfb4e6ab2aeeeb1ab5.r2.dev/categories/granite-mining.jpg`,
+        business_count: count,
+        label: "View Mining Suppliers"
+      };
     }));
 
     return successResponse(res, 'Mining regions retrieved successfully', { items });
@@ -192,8 +201,8 @@ exports.getMiningBusinesses = async (req, res, next) => {
       name: b.company_name,
       business_type: b.business_type,
       tagline: b.company_details?.substring(0, 50),
-      logo: b.logo || b.owners?.[0]?.photo || null,
-      cover_image: b.cover_image || null,
+      logo: stripLargeBase64(b.logo || b.owners?.[0]?.photo || null),
+      cover_image: stripLargeBase64(b.cover_image || null),
       granite_colors: (b.granite_colors || []).map(c => ({ id: c._id, name: c.name, image: c.image || null })),
       location: b.address,
       verified: true

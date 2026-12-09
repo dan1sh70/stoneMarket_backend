@@ -520,6 +520,17 @@ exports.getLocalNearby = async (req, res, next) => {
 
     let vehicles = [];
 
+    const stripLargeBase64 = (val) =>
+      typeof val === 'string' && val.startsWith('data:image/') && val.length > 10000
+        ? null
+        : val;
+
+    let distName = null;
+    if (city_id) {
+      const locWithDist = await Location.findOne({ 'districts._id': city_id }).lean();
+      distName = locWithDist?.districts?.find(d => d._id.toString() === city_id.toString())?.name || null;
+    }
+
     if (hasCoords) {
       // Use geospatial query or fallback computation
       try {
@@ -535,13 +546,13 @@ exports.getLocalNearby = async (req, res, next) => {
             }
           }
         })
-          .populate('providerId', 'company_name is_verified verification_status owners address')
+          .populate('providerId', 'company_name logo cover_image is_verified verification_status owners address')
           .populate('vehicleTypeId', 'name configuration icon')
           .lean();
       } catch (geoErr) {
         // Fallback to in-memory distance calculation if index building or geo fails
         const allVehicles = await TransportVehicle.find(vehicleQuery)
-          .populate('providerId', 'company_name is_verified verification_status owners address')
+          .populate('providerId', 'company_name logo cover_image is_verified verification_status owners address')
           .populate('vehicleTypeId', 'name configuration icon')
           .lean();
 
@@ -554,24 +565,17 @@ exports.getLocalNearby = async (req, res, next) => {
       }
     } else {
       // Fallback to city_id or city matching
-      if (city_id) {
-        const locWithDist = await Location.findOne({ 'districts._id': city_id }).lean();
-        const distName = locWithDist?.districts?.find(d => d._id.toString() === city_id.toString())?.name;
-        if (distName) {
-          vehicleQuery.city_name = { $regex: new RegExp(distName, 'i') };
-        }
+      if (distName) {
+        vehicleQuery.city_name = { $regex: new RegExp(distName, 'i') };
       }
 
       vehicles = await TransportVehicle.find(vehicleQuery)
-        .populate('providerId', 'company_name is_verified verification_status owners address')
+        .populate('providerId', 'company_name logo cover_image is_verified verification_status owners address')
         .populate('vehicleTypeId', 'name configuration icon')
         .lean();
     }
 
-    const total = vehicles.length;
-    const paginated = vehicles.slice(skip, skip + limit);
-
-    const items = paginated.map(v => {
+    const vehicleItems = vehicles.map(v => {
       let dist = null;
       if (hasCoords && v.location && v.location.coordinates) {
         dist = calculateHaversineDistanceKm(parsedLat, parsedLon, v.location.coordinates[1], v.location.coordinates[0]);
@@ -586,8 +590,8 @@ exports.getLocalNearby = async (req, res, next) => {
         id: v._id,
         vehicle_id: v._id,
         provider_id: v.providerId?._id || null,
-        provider_logo: v.providerId?.logo || v.providerId?.owners?.[0]?.photo || null,
-        driver_name: v.driver_name || 'Verified Driver',
+        provider_logo: stripLargeBase64(v.providerId?.logo || v.providerId?.owners?.[0]?.photo || null),
+        driver_name: v.driver_name || v.providerId?.company_name || 'Verified Driver',
         provider_name: v.providerId?.company_name || 'Local Transport Service',
         vehicle_type: v.vehicleTypeId?.name || 'Local Truck',
         configuration: v.vehicleTypeId?.configuration || 'Commercial',
@@ -599,7 +603,7 @@ exports.getLocalNearby = async (req, res, next) => {
         distance_km: dist,
         city: v.city_name || v.providerId?.address?.district,
         state: v.state_name || v.providerId?.address?.state,
-        image: v.images?.[0] || 'https://images.unsplash.com/photo-1601584115197-04ecc0da31d7?auto=format&fit=crop&w=400&q=80',
+        image: stripLargeBase64(v.images?.[0] || v.providerId?.logo || null),
         is_verified: v.providerId?.is_verified || v.providerId?.verification_status === 'approved',
         contact_actions: {
           phone: driverPhone,
@@ -608,6 +612,62 @@ exports.getLocalNearby = async (req, res, next) => {
         }
       };
     });
+
+    // Also include active transport_local BusinessProfiles that have no TransportVehicle yet
+    const seenProviderIds = new Set(
+      vehicleItems.map(i => i.provider_id?.toString()).filter(Boolean)
+    );
+    const localProfileQuery = {
+      business_type: 'transport_local',
+      status: 'active'
+    };
+    if (distName) {
+      localProfileQuery['address.district'] = { $regex: new RegExp(distName, 'i') };
+    }
+    const localProfiles = await BusinessProfile.find(localProfileQuery).lean();
+    const profileFallbackItems = [];
+    for (const p of localProfiles) {
+      if (seenProviderIds.has(p._id.toString())) continue;
+      let dist = null;
+      if (hasCoords && p.address?.latitude != null && p.address?.longitude != null) {
+        dist = calculateHaversineDistanceKm(parsedLat, parsedLon, p.address.latitude, p.address.longitude);
+        if (dist > radiusNum) continue;
+      }
+      const phone = p.owners?.[0]?.phone || null;
+      const whatsapp = p.owners?.[0]?.whatsapp || phone;
+      const maskedReg = p.vehicle_number
+        ? p.vehicle_number.replace(/^([A-Z0-9]{4}).*([A-Z0-9]{2})$/, '$1****$2')
+        : '';
+      profileFallbackItems.push({
+        id: p._id,
+        vehicle_id: null,
+        provider_id: p._id,
+        provider_logo: stripLargeBase64(p.logo || p.owners?.[0]?.photo || null),
+        driver_name: p.company_name || 'Local Transport',
+        provider_name: p.company_name || 'Local Transport',
+        vehicle_type: p.vehicle_name || p.vehicle_type || 'Local Transport',
+        configuration: 'Local Service',
+        registration_number_masked: maskedReg,
+        payload_capacity: p.weight_capacity_ton || 0,
+        capacity_unit: 'Ton',
+        availability_status: 'available_now',
+        expected_availability_time: 'Available now',
+        distance_km: dist,
+        city: p.address?.district || '',
+        state: p.address?.state || '',
+        image: stripLargeBase64(p.cover_image || p.logo || p.owners?.[0]?.photo || null),
+        is_verified: p.is_verified || p.verification_status === 'approved',
+        contact_actions: {
+          phone,
+          whatsapp,
+          whatsapp_url: formatWhatsAppUrl(whatsapp)
+        }
+      });
+    }
+
+    const allItems = [...vehicleItems, ...profileFallbackItems];
+    const total = allItems.length;
+    const items = allItems.slice(skip, skip + limit);
 
     return res.status(200).json({
       success: true,

@@ -15,6 +15,11 @@ exports.getCategories = async (req, res, next) => {
   }
 };
 
+const stripLargeBase64 = (val) =>
+  typeof val === 'string' && val.startsWith('data:image/') && val.length > 10000
+    ? null
+    : val;
+
 // 3. Get States
 exports.getStates = async (req, res, next) => {
   try {
@@ -27,13 +32,17 @@ exports.getStates = async (req, res, next) => {
     const states = await Location.find(locationQuery).lean();
     
     const items = await Promise.all(states.map(async (s) => {
-      const count = await BusinessProfile.countDocuments({ 'address.state': s.name, business_type: 'trader', status: 'active' });
+      const count = await BusinessProfile.countDocuments({
+        'address.state': { $regex: new RegExp(`^${s.name}$`, 'i') },
+        business_type: 'trader',
+        status: 'active'
+      });
       return {
         id: s._id,
         name: s.name,
         slug: s.name.toLowerCase().replace(/\s+/g, '-'),
         image: s.image || `https://domain.com/storage/states/${s.name.toLowerCase()}.webp`,
-        trader_count: count > 0 ? count : Math.floor(Math.random() * 50) + 10
+        trader_count: count
       };
     }));
 
@@ -54,7 +63,12 @@ exports.getCities = async (req, res, next) => {
       cities = await Promise.all(state.districts.map(async (d) => {
         if (search && !d.name.toLowerCase().includes(search.toLowerCase())) return null;
         
-        let query = { 'address.district': d.name, business_type: 'trader', status: 'active' };
+        let query = {
+          'address.state': { $regex: new RegExp(`^${state.name}$`, 'i') },
+          'address.district': { $regex: new RegExp(`^${d.name}$`, 'i') },
+          business_type: 'trader',
+          status: 'active'
+        };
         if (category_id) query.trader_categories = category_id;
         
         const count = await BusinessProfile.countDocuments(query);
@@ -63,14 +77,12 @@ exports.getCities = async (req, res, next) => {
           name: d.name,
           slug: d.name.toLowerCase().replace(/\s+/g, '-'),
           image: `https://domain.com/storage/cities/${d.name.toLowerCase()}.webp`,
-          trader_count: count > 0 ? count : Math.floor(Math.random() * 20) + 5
+          trader_count: count
         };
       }));
       cities = cities.filter(Boolean);
     } else {
-      cities = [
-        { id: 10, name: "Kishangarh", slug: "kishangarh", trader_count: 18 }
-      ];
+      cities = [];
     }
 
     return successResponse(res, 'Trader cities retrieved successfully', cities);
@@ -109,8 +121,8 @@ exports.getTraders = async (req, res, next) => {
     const items = traders.map(t => ({
       id: t._id,
       name: t.company_name,
-      logo: t.logo || t.owners?.[0]?.photo || null,
-      cover_image: t.cover_image || null,
+      logo: stripLargeBase64(t.logo || t.owners?.[0]?.photo || null),
+      cover_image: stripLargeBase64(t.cover_image || null),
       cover_images: t.cover_image ? [t.cover_image] : (t.cover_images || []),
       gallery_photos: t.gallery_photos || [],
       gallery_videos: t.gallery_videos || [],
