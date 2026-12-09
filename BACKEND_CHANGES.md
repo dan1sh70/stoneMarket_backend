@@ -1,0 +1,81 @@
+# Backend Changes Documentation
+
+This document explains the backend changes made to fix incorrect/changing state & city business counts and slow profile list loading.
+
+---
+
+## 1. Fix Random / Changing Business Counts on State & City Screens
+
+### What Was Happening Before
+Whenever you opened **Select State** or **Select City** in the main category flows (**Mining**, **Manufacturer**, **Showroom**, **Trader**), the business count shown under each state/city kept changing on every refresh and did not match the actual number of accounts.
+
+- **Mining (`src/controllers/miningController.js` → `getMiningStates`):**  
+  It was ignoring the database completely and generating a random number (`1–100`) on every request using `Math.random()`.
+- **Manufacturer (`src/controllers/manufacturerController.js` → `getStates`, `getCities`):**  
+  Whenever a state or city had `0` real manufacturers, it fell back to a random number (`Math.random()`) instead of returning `0`. City counts also did not filter by the selected state or ignore uppercase/lowercase differences.
+- **Showroom (`src/controllers/showroomController.js` → `getStates`, `getCities`):**  
+  Same issue — returned random numbers whenever the real count was `0`, and city counts were not scoped to the selected state.
+- **Trader (`src/controllers/traderController.js` → `getStates`, `getCities`):**  
+  Same issue — returned random numbers whenever the real count was `0`, and city counts were not scoped to the selected state.
+
+### What Was Changed
+- Removed all `Math.random()` count fallbacks in `miningController.js`, `manufacturerController.js`, `showroomController.js`, and `traderController.js`.
+- Every state and city endpoint now queries `BusinessProfile.countDocuments(...)` for `status: 'active'` accounts in that category, using case-insensitive matching (`$regex`) and scoping city counts to the selected state (`address.state`).
+- As a result, every state and city now shows the **exact, consistent real count** from MongoDB (including `0` when no active accounts exist there).
+
+---
+
+## 2. Speed Up Profile List Loading (Avoid Large Base64 Blobs in List Responses)
+
+### What Was Happening Before
+Some business profiles have raw `base64` image strings (`data:image/jpeg;base64,...`) saved in their `logo` or `cover_image` fields instead of a CDN/R2 URL.  
+In list APIs (`GET /api/mining/businesses`, `GET /api/manufacturers`, `GET /api/showrooms`, `GET /api/traders`, `GET /api/buyers`), sending those huge raw image strings inside every list item caused responses to balloon to hundreds of kilobytes (e.g., ~393 KB for just 9 mining items), slowing down mobile downloads and JSON parsing.
+
+### What Was Changed
+- Added a small check on list endpoints (`miningController.js`, `manufacturerController.js`, `showroomController.js`, `traderController.js`, `buyerController.js`) so that oversized inline `data:image/...` strings (`> 10,000` characters) are omitted (`null`) in **list responses**, while normal HTTP/R2 URLs are returned as-is.
+- Full profile detail endpoints (`GET /api/businesses/:id`, `GET /api/manufacturers/:id`, etc.) are untouched and still return the complete media.
+
+---
+
+## 3. Include Active Local Transport Profiles Without Registered Vehicles (`getLocalNearby`)
+
+### What Was Happening Before
+- `GET /api/v1/transports/national` only returns `transport_category: ['national', 'both']` accounts.
+- `GET /api/v1/transports/local-nearby` (`src/controllers/transportController.js` → `getLocalNearby`) only queried `TransportVehicle` documents.
+- Because of this, any active **Local Transport** account (`business_type: 'transport_local', status: 'active'`) that had not yet added a `TransportVehicle` in Vehicle Management was completely invisible in Local Transport discovery.
+
+### What Was Changed
+- Updated `getLocalNearby` in `backend code/src/controllers/transportController.js`:
+  - After fetching matching `TransportVehicle` records, it also queries active `BusinessProfile` documents with `business_type: 'transport_local'` and `status: 'active'` (filtered by `city_id` district name when provided, or GPS radius when coordinates are present).
+  - Any active `transport_local` profile not already represented by a `TransportVehicle` is mapped into the same response format (`provider_id`, `provider_name`, `driver_name`, `city`, `state`, `is_verified`, `contact_actions`, etc.) so all active Local Transport accounts appear in discovery.
+  - Also applied `stripLargeBase64` on list `image` / `provider_logo` fields to keep responses fast.
+
+---
+
+## Files Modified
+- `backend code/src/controllers/miningController.js`
+- `backend code/src/controllers/manufacturerController.js`
+- `backend code/src/controllers/showroomController.js`
+- `backend code/src/controllers/traderController.js`
+- `backend code/src/controllers/buyerController.js`
+- `backend code/src/controllers/transportController.js`
+
+---
+
+## 4. Fix `transport_local` Signup Defaulting to `national` & Return Map Location in Public Profiles
+
+### What was happening
+1. **Local Transport saved as `national` on signup (`submitRegistration`):**
+   - `BusinessProfile` schema defaults `transport_category: 'national'`, `has_all_india_permit: true`, and `has_national_coverage: true`.
+   - When a user signed up as `transport_local`, `submitRegistration` created the `BusinessProfile` with `business_type: 'transport_local'` without setting `transport_category`, `has_all_india_permit`, or `has_national_coverage`. As a result, Local Transport accounts defaulted to `transport_category: 'national'` and appeared in National Transport listings and profiles.
+2. **National Transport listing included `transport_local` profiles:**
+   - `getNationalTransports` queried `business_type: { $in: ['transport_national', 'transport_local'] }`, allowing previously registered `transport_local` profiles (which defaulted to `transport_category: 'national'`) to appear under National Transport.
+3. **Public Transport & Buyer profile endpoints omitted `google_map_location`:**
+   - `getProviderProfile` (Transport) and `getBuyerProfile` (Buyer) did not return `address.google_map_location` in their public profile responses, so the mobile app could not render the pinned map when viewing those profiles.
+
+### What was changed
+- **`backend code/src/controllers/registrationController.js` (`submitRegistration`):** Explicitly set `transport_category: 'local'`, `has_all_india_permit: false`, and `has_national_coverage: false` when `draft.type === 'transport_local'` (and `'national'`, `true`, `true` when `draft.type === 'transport_national'`).
+- **`backend code/src/controllers/transportController.js`:**
+  - Updated `getNationalTransports` query to `business_type: 'transport_national'` so Local Transport accounts never appear in National Transport listings.
+  - Added `google_map_location: provider.address?.google_map_location || null` to `business_details` in `getProviderProfile`.
+- **`backend code/src/controllers/buyerController.js`:** Added `google_map_location: buyer.address?.google_map_location || null` to `location` in `getBuyerProfile`.

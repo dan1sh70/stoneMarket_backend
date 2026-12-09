@@ -111,9 +111,18 @@ exports.submitRegistration = async (req, res, next) => {
     if (step2.owner_2) owners.push(step2.owner_2);
 
     // Create Final Profile
+    const isTransportLocal = draft.type === 'transport_local';
+    const isTransportNational = draft.type === 'transport_national';
     const profile = await BusinessProfile.create({
       userId: req.user.id,
       business_type: draft.type,
+      ...(isTransportLocal || isTransportNational
+        ? {
+            transport_category: isTransportLocal ? 'local' : 'national',
+            has_all_india_permit: isTransportNational,
+            has_national_coverage: isTransportNational,
+          }
+        : {}),
       
       // Step 1 mapping
       company_name: step1.company_name || step1.showroom_name,

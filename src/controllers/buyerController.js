@@ -379,7 +379,8 @@ exports.getBuyerProfile = async (req, res, next) => {
         district: buyer.address?.district,
         city: buyer.address?.district,
         area: buyer.address?.area,
-        address: isOwner || isAdmin ? buyer.address?.full_address : (buyer.address?.area || buyer.address?.district)
+        address: isOwner || isAdmin ? buyer.address?.full_address : (buyer.address?.area || buyer.address?.district),
+        google_map_location: buyer.address?.google_map_location || null
       },
       business_details: {
         established_year: buyer.established_year,

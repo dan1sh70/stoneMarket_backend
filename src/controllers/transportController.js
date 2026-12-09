@@ -43,7 +43,7 @@ exports.getNationalTransports = async (req, res, next) => {
     const skip = (parseInt(page) - 1) * limit;
 
     let query = {
-      business_type: { $in: ['transport_national', 'transport_local'] },
+      business_type: 'transport_national',
       transport_category: { $in: ['national', 'both'] },
       status: 'active'
     };
@@ -274,7 +274,7 @@ exports.getNationalAreaWise = async (req, res, next) => {
     }
 
     let query = {
-      business_type: { $in: ['transport_national', 'transport_local'] },
+      business_type: 'transport_national',
       transport_category: { $in: ['national', 'both'] },
       status: 'active'
     };
@@ -856,7 +856,8 @@ exports.getProviderProfile = async (req, res, next) => {
         city: provider.address?.district,
         state: provider.address?.state,
         working_hours: provider.working_hours,
-        gstin: isOwner || isAdmin ? provider.gst_number : (provider.gst_number ? `${provider.gst_number.substring(0, 4)}XXXX${provider.gst_number.substring(12)}` : null)
+        gstin: isOwner || isAdmin ? provider.gst_number : (provider.gst_number ? `${provider.gst_number.substring(0, 4)}XXXX${provider.gst_number.substring(12)}` : null),
+        google_map_location: provider.address?.google_map_location || null
       },
       service_coverage: {
         has_national_coverage: provider.has_national_coverage,
