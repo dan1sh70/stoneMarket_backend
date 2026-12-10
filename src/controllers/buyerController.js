@@ -270,7 +270,8 @@ exports.getBuyers = async (req, res, next) => {
         description: b.company_details || 'Verified Stone Buyer',
         location: {
           city: b.address?.district || b.address?.area || 'N/A',
-          state: b.address?.state || 'N/A'
+          state: b.address?.state || 'N/A',
+          address: b.address?.full_address || b.address?.area || ''
         },
         is_verified: isVerified,
         rating: b.rating || 0,

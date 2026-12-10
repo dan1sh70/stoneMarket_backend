@@ -127,6 +127,7 @@ exports.getShowrooms = async (req, res, next) => {
       short_description: s.company_details?.substring(0, 50) || 'Premium Showroom',
       state: s.address?.state,
       city: s.address?.district || s.address?.city,
+      address: s.address?.full_address || s.address?.area || '',
       is_verified: s.status === 'active',
       rating: s.rating || 4.5,
       review_count: s.review_count || 10,

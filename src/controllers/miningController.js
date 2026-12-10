@@ -205,6 +205,7 @@ exports.getMiningBusinesses = async (req, res, next) => {
       cover_image: stripLargeBase64(b.cover_image || null),
       granite_colors: (b.granite_colors || []).map(c => ({ id: c._id, name: c.name, image: c.image || null })),
       location: b.address,
+      address: b.address?.full_address || b.address?.area || '',
       verified: true
     }));
 

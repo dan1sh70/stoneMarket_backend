@@ -129,6 +129,7 @@ exports.getTraders = async (req, res, next) => {
       short_description: t.company_details?.substring(0, 50) || 'Wholesale Stone Trader & Exporter',
       city: t.address?.district || t.address?.city,
       state: t.address?.state,
+      address: t.address?.full_address || t.address?.area || '',
       is_verified: t.status === 'active',
       rating: t.rating || 4.8,
       review_count: t.review_count || 25

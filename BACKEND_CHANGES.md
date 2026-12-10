@@ -79,3 +79,19 @@ In list APIs (`GET /api/mining/businesses`, `GET /api/manufacturers`, `GET /api/
   - Updated `getNationalTransports` query to `business_type: 'transport_national'` so Local Transport accounts never appear in National Transport listings.
   - Added `google_map_location: provider.address?.google_map_location || null` to `business_details` in `getProviderProfile`.
 - **`backend code/src/controllers/buyerController.js`:** Added `google_map_location: buyer.address?.google_map_location || null` to `location` in `getBuyerProfile`.
+
+---
+
+## 5. Return Vendor Typed `address` in Main Category Listing APIs
+
+### What was happening
+- List endpoints for Mining, Manufacturer, Showroom, Trader, Buyer, National Transport, and Area-Wise Transport only returned `state`/`district`/`city`/`area`, omitting the vendor's typed `address.full_address`.
+
+### What was changed
+- Added `address: item.address?.full_address || item.address?.area || ''` to the list item payloads in:
+  - `backend code/src/controllers/miningController.js`
+  - `backend code/src/controllers/manufacturerController.js`
+  - `backend code/src/controllers/showroomController.js`
+  - `backend code/src/controllers/traderController.js`
+  - `backend code/src/controllers/buyerController.js`
+  - `backend code/src/controllers/transportController.js` (`getNationalTransports` and `getAreaWiseTransports`)

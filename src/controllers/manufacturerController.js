@@ -126,6 +126,7 @@ exports.getManufacturers = async (req, res, next) => {
       state: m.address?.state,
       district: m.address?.district,
       area: m.address?.area,
+      address: m.address?.full_address || m.address?.area || '',
       is_verified: m.is_verified || m.status === 'active',
       is_promoted: m.is_promoted || false,
       sponsored_badge: m.is_promoted ? (m.promoted_badge || 'Featured Supplier') : null,

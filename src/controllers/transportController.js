@@ -151,7 +151,8 @@ exports.getNationalTransports = async (req, res, next) => {
         location: {
           city: p.address?.district,
           state: p.address?.state,
-          area: p.address?.area
+          area: p.address?.area,
+          address: p.address?.full_address || p.address?.area || ''
         },
         supported_routes_count: routesCount,
         rating: p.rating || 0,
@@ -313,7 +314,9 @@ exports.getNationalAreaWise = async (req, res, next) => {
         is_verified: p.is_verified || p.verification_status === 'approved',
         location: {
           city: p.address?.district,
-          state: p.address?.state
+          state: p.address?.state,
+          area: p.address?.area,
+          address: p.address?.full_address || p.address?.area || ''
         },
         fleet_summary: p.fleet_summary,
         has_all_india_permit: p.has_all_india_permit,
