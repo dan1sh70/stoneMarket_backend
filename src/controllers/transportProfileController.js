@@ -315,6 +315,7 @@ async function updateProfile(req, res) {
       'established_year',
       'about_business',
       'short_description',
+      'speciality',
       'dispatch_timings',
       'transport_category',
       'has_all_india_permit',

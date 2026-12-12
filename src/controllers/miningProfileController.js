@@ -365,6 +365,7 @@ exports.updateProfile = async (req, res, next) => {
       'cover_image',
       'about_business',
       'company_details',
+      'speciality',
       'established_year',
       'property_type',
       'unit_status',

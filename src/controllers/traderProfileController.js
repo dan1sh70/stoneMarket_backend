@@ -444,6 +444,7 @@ exports.getProfile = async (req, res, next) => {
         business_subcategory: profile.business_subcategory || 'Wholesale Stone Trader & Exporter',
         short_description: profile.short_description || 'Leading commercial stone trading house sourcing and supplying natural stones across India and global markets.',
         about_business: profile.about_business || 'Specializing in commercial intermediary sourcing, bulk supply, block dispatch, slab trading, and project procurement.',
+        speciality: profile.speciality || '',
         established_year: profile.established_year || 2016,
         business_location: `${profile.address?.district || 'Ajmer'} (${profile.address?.commercial_area || 'Kishangarh'}), ${profile.address?.state || 'Rajasthan'}`,
         rating: profile.rating || 4.8,
@@ -481,6 +482,7 @@ exports.updateProfile = async (req, res, next) => {
       business_subcategory,
       short_description,
       about_business,
+      speciality,
       established_year,
       gst_number,
       iec_number,
@@ -507,6 +509,7 @@ exports.updateProfile = async (req, res, next) => {
     if (business_subcategory) profile.business_subcategory = business_subcategory;
     if (short_description !== undefined) profile.short_description = short_description;
     if (about_business !== undefined) profile.about_business = about_business;
+    if (speciality !== undefined) profile.speciality = speciality;
     if (established_year) profile.established_year = established_year;
     if (gst_number !== undefined) profile.gst_number = gst_number;
     if (iec_number !== undefined) profile.iec_number = iec_number;

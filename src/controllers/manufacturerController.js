@@ -122,6 +122,7 @@ exports.getManufacturers = async (req, res, next) => {
       company_name: m.company_name,
       logo: stripLargeBase64(m.logo || m.owners?.[0]?.photo || null),
       short_description: m.company_details?.substring(0, 50) || '',
+      speciality: m.speciality || '',
       category: m.manufacturer_category?.name || 'Manufacturer',
       state: m.address?.state,
       district: m.address?.district,
@@ -152,10 +153,27 @@ exports.getManufacturers = async (req, res, next) => {
 // 7. Get Colours
 exports.getColours = async (req, res, next) => {
   try {
+    const { state, city, category_id } = req.query;
+    const baseQuery = { business_type: 'manufacturer', status: 'active' };
+    if (state && String(state).trim()) {
+      baseQuery['address.state'] = { $regex: new RegExp(String(state).trim(), 'i') };
+    }
+    if (city && String(city).trim() && String(city).trim().toLowerCase() !== 'all districts') {
+      const cityRegex = new RegExp(String(city).trim(), 'i');
+      baseQuery.$or = [
+        { 'address.district': { $regex: cityRegex } },
+        { 'address.area': { $regex: cityRegex } },
+        { 'address.city': { $regex: cityRegex } }
+      ];
+    }
+    if (category_id && String(category_id).trim()) {
+      baseQuery.manufacturer_category = String(category_id).trim();
+    }
+
     const colors = await GraniteColor.find().lean();
     
     const items = await Promise.all(colors.map(async (c) => {
-      const count = await BusinessProfile.countDocuments({ granite_colors: c._id, business_type: 'manufacturer', status: 'active' });
+      const count = await BusinessProfile.countDocuments({ ...baseQuery, granite_colors: c._id });
       return {
         id: c._id,
         name: c.name,

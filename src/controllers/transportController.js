@@ -144,6 +144,7 @@ exports.getNationalTransports = async (req, res, next) => {
         verification_status: p.verification_status,
         transport_category: p.transport_category,
         fleet_description: p.fleet_summary || `${vehicleCount} commercial transport vehicles`,
+        speciality: p.speciality || '',
         vehicle_count: vehicleCount,
         available_vehicle_count: availableCount,
         has_all_india_permit: p.has_all_india_permit,
@@ -319,6 +320,7 @@ exports.getNationalAreaWise = async (req, res, next) => {
           address: p.address?.full_address || p.address?.area || ''
         },
         fleet_summary: p.fleet_summary,
+        speciality: p.speciality || '',
         has_all_india_permit: p.has_all_india_permit,
         contact_actions: {
           phone: p.owners?.[0]?.phone || null,
@@ -494,8 +496,11 @@ exports.getLocalNearby = async (req, res, next) => {
       service_type: { $in: ['local', 'both'] }
     };
 
-    if (availability) {
+    if (availability && availability !== 'all') {
       vehicleQuery.availability_status = availability;
+    } else if (!availability || availability === 'all') {
+      // Only show vehicles that are actively toggled ON ('available_now')
+      vehicleQuery.availability_status = 'available_now';
     }
 
     if (capacity_min) {
@@ -617,8 +622,13 @@ exports.getLocalNearby = async (req, res, next) => {
     });
 
     // Also include active transport_local BusinessProfiles that have no TransportVehicle yet
+    // (Providers that have a TransportVehicle with availability_status !== 'available_now' must remain hidden)
+    const allVehicleProviderIds = await TransportVehicle.distinct('providerId', { is_active: true });
     const seenProviderIds = new Set(
-      vehicleItems.map(i => i.provider_id?.toString()).filter(Boolean)
+      [
+        ...vehicleItems.map(i => i.provider_id?.toString()).filter(Boolean),
+        ...allVehicleProviderIds.map(id => id?.toString()).filter(Boolean)
+      ]
     );
     const localProfileQuery = {
       business_type: 'transport_local',

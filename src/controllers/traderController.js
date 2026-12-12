@@ -127,6 +127,7 @@ exports.getTraders = async (req, res, next) => {
       gallery_photos: t.gallery_photos || [],
       gallery_videos: t.gallery_videos || [],
       short_description: t.company_details?.substring(0, 50) || 'Wholesale Stone Trader & Exporter',
+      speciality: t.speciality || '',
       city: t.address?.district || t.address?.city,
       state: t.address?.state,
       address: t.address?.full_address || t.address?.area || '',

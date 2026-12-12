@@ -268,6 +268,7 @@ exports.getBuyers = async (req, res, next) => {
         buyer_type: primaryBuyerType,
         buyer_types: b.buyer_types?.map(bt => bt.name) || [],
         description: b.company_details || 'Verified Stone Buyer',
+        speciality: b.speciality || '',
         location: {
           city: b.address?.district || b.address?.area || 'N/A',
           state: b.address?.state || 'N/A',

@@ -321,6 +321,7 @@ async function updateProfile(req, res) {
       'about_business',
       'company_details',
       'short_description',
+      'speciality',
       'website',
       'business_registration_number',
       'company_type',

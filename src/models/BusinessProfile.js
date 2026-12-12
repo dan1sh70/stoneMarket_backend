@@ -238,6 +238,7 @@ const businessProfileSchema = new mongoose.Schema({
   },
 
   virtual_tour_url: { type: String },
+  speciality: { type: String, trim: true, default: '' },
   rating: { type: Number, default: 0 },
   review_count: { type: Number, default: 0 },
   

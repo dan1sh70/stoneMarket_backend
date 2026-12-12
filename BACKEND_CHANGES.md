@@ -95,3 +95,25 @@ In list APIs (`GET /api/mining/businesses`, `GET /api/manufacturers`, `GET /api/
   - `backend code/src/controllers/traderController.js`
   - `backend code/src/controllers/buyerController.js`
   - `backend code/src/controllers/transportController.js` (`getNationalTransports` and `getAreaWiseTransports`)
+
+---
+
+## 6. Add `speciality` Field & Local Transport Active Availability Filtering
+
+### What was changed
+- **`backend code/src/models/BusinessProfile.js`:** Added `speciality: { type: String, trim: true, default: '' }`.
+- **Profile Update & Fetch Controllers (`miningProfileController.js`, `traderProfileController.js`, `buyerProfileController.js`, `transportProfileController.js`):** Allowed saving `speciality` via `PUT /api/*/profile` and returning it in `getProfile`.
+- **Listing Controllers (`miningController.js`, `manufacturerController.js`, `traderController.js`, `buyerController.js`, `transportController.js`):** Added `speciality: item.speciality || ''` to list payloads so profile cards can display vendor speciality.
+- **`backend code/src/controllers/transportController.js` (`getLocalNearby`):**
+  - Enforced `availability_status: 'available_now'` when `availability` is `'all'` or omitted so Local Transport vehicles toggled OFF are hidden from other users.
+  - Excluded providers that have an active `TransportVehicle` record (even if toggled OFF) from the `profileFallbackItems` query so turning off availability hides the profile completely.
+
+---
+
+## 7. Filter Manufacturer Colour Counts by Selected State, City & Category
+
+### What was happening
+- `GET /api/manufacturers/colours` (`getColours` in `manufacturerController.js`) counted `BusinessProfile` documents globally across all of India, ignoring the selected `state`, `city`, and `category_id`.
+
+### What was changed
+- **`backend code/src/controllers/manufacturerController.js` (`getColours`):** Added optional `state`, `city`, and `category_id` query parameters to `BusinessProfile.countDocuments(...)` so colour counts match the selected state/city/category.
