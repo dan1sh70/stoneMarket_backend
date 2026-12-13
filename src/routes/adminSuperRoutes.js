@@ -777,8 +777,10 @@ router.get('/businesses', async (req, res) => {
     if (business_type) filter.business_type = business_type;
 
     const businesses = await BusinessProfile.find(filter)
+      .select('company_name business_type status is_verified verification_status gst_number phone email address logo owners verification_steps documents createdAt userId')
       .populate('userId', 'name mobile email')
-      .sort({ createdAt: -1 });
+      .sort({ createdAt: -1 })
+      .lean();
 
     return successResponse(res, 'All platform businesses retrieved', businesses);
   } catch (err) {
@@ -825,7 +827,6 @@ router.get('/businesses/:id', async (req, res) => {
     let profile = await BusinessProfile.findById(req.params.id)
       .populate('userId', 'name email mobile role status')
       .populate('granite_colors', 'name image')
-      .populate('mining_categories', 'name')
       .populate('service_categories', 'name slug')
       .lean();
 
@@ -833,7 +834,6 @@ router.get('/businesses/:id', async (req, res) => {
       profile = await BusinessProfile.findOne({ userId: req.params.id })
         .populate('userId', 'name email mobile role status')
         .populate('granite_colors', 'name image')
-        .populate('mining_categories', 'name')
         .populate('service_categories', 'name slug')
         .lean();
     }
