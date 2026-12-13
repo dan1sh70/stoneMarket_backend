@@ -817,6 +817,156 @@ router.put('/businesses/:id/verify', async (req, res) => {
 });
 
 /**
+ * GET /api/admin/super/businesses/:id
+ * Full business details + catalog products (supports BusinessProfile._id or User._id)
+ */
+router.get('/businesses/:id', async (req, res) => {
+  try {
+    let profile = await BusinessProfile.findById(req.params.id)
+      .populate('userId', 'name email mobile role status')
+      .populate('granite_colors', 'name image')
+      .populate('mining_categories', 'name')
+      .populate('service_categories', 'name slug')
+      .lean();
+
+    if (!profile) {
+      profile = await BusinessProfile.findOne({ userId: req.params.id })
+        .populate('userId', 'name email mobile role status')
+        .populate('granite_colors', 'name image')
+        .populate('mining_categories', 'name')
+        .populate('service_categories', 'name slug')
+        .lean();
+    }
+
+    if (!profile) {
+      return errorResponse(res, 'Business profile not found', null, 404);
+    }
+
+    const vendor = await Vendor.findOne({ userId: profile.userId?._id || profile.userId }).lean();
+    const productOr = [{ businessProfileId: profile._id }];
+    if (vendor) productOr.push({ vendorId: vendor._id });
+
+    const products = await Product.find({ $or: productOr }).sort({ createdAt: -1 }).lean();
+
+    let serviceItems = [];
+    try {
+      const BrazingService = require('../models/BrazingService');
+      serviceItems = await BrazingService.find({
+        $or: [{ providerId: profile._id }, { userId: profile.userId?._id || profile.userId }]
+      }).sort({ createdAt: -1 }).lean();
+    } catch (e) {
+      serviceItems = [];
+    }
+
+    return successResponse(res, 'Business full details retrieved', {
+      business: profile,
+      products,
+      services: serviceItems
+    });
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+/**
+ * PUT /api/admin/super/businesses/:id
+ * Update full business information from Superadmin
+ */
+router.put('/businesses/:id', async (req, res) => {
+  try {
+    const allowed = [
+      'company_name', 'business_type', 'status', 'is_verified', 'verification_status',
+      'gst_number', 'iec_number', 'ec_number', 'phone', 'email', 'website',
+      'company_details', 'about_business', 'established_year', 'monthly_capacity',
+      'address', 'owners'
+    ];
+    const update = {};
+    allowed.forEach((key) => {
+      if (req.body[key] !== undefined) update[key] = req.body[key];
+    });
+    if (update.is_verified === true || update.verification_status === 'approved') {
+      update.verified_at = new Date();
+    }
+
+    const updated = await BusinessProfile.findByIdAndUpdate(
+      req.params.id,
+      { $set: update },
+      { new: true }
+    ).populate('userId', 'name email mobile role status');
+
+    if (!updated) {
+      return errorResponse(res, 'Business profile not found', null, 404);
+    }
+
+    await Vendor.findOneAndUpdate(
+      { userId: updated.userId?._id || updated.userId },
+      {
+        $set: {
+          businessName: updated.company_name,
+          status: updated.status === 'active' ? 'active' : 'pending'
+        }
+      }
+    ).catch(() => {});
+
+    return successResponse(res, 'Business profile updated successfully', updated);
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+/**
+ * PUT /api/admin/super/products/:id
+ * Update product details and images (supports base64 upload to R2 + deleting existing URLs)
+ */
+router.put('/products/:id', async (req, res) => {
+  try {
+    const {
+      name, category, description, price, selling_price, pricing_unit,
+      status, availability_status, finish, quality, material, images
+    } = req.body;
+
+    const update = {};
+    if (name !== undefined) update.name = name;
+    if (category !== undefined) update.category = category;
+    if (description !== undefined) update.description = description;
+    if (price !== undefined) update.price = Number(price);
+    if (selling_price !== undefined) update.selling_price = Number(selling_price);
+    if (pricing_unit !== undefined) update.pricing_unit = pricing_unit;
+    if (status !== undefined) update.status = status;
+    if (availability_status !== undefined) update.availability_status = availability_status;
+    if (finish !== undefined) update.finish = finish;
+    if (quality !== undefined) update.quality = quality;
+    if (material !== undefined) update.material = material;
+
+    if (Array.isArray(images)) {
+      const processedImages = await Promise.all(
+        images.map((img) =>
+          typeof img === 'string' && img.startsWith('data:image/')
+            ? processBase64Image(img, `products/${req.params.id}`)
+            : img
+        )
+      );
+      update.images = processedImages.filter(Boolean);
+      update.cover_image = update.images[0] || '';
+    }
+
+    const updated = await Product.findByIdAndUpdate(
+      req.params.id,
+      { $set: update },
+      { new: true }
+    );
+
+    if (!updated) {
+      return errorResponse(res, 'Product not found', null, 404);
+    }
+
+    return successResponse(res, 'Product updated successfully', updated);
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+/**
  * ----------------------------------------------------
  * CUSTOM PAGES (CMS / POLICY / STATIC PAGES)
  * ----------------------------------------------------
