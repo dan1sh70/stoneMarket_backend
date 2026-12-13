@@ -3,6 +3,7 @@ const router = express.Router();
 const { protect, authorize } = require('../middleware/auth');
 const User = require('../models/User');
 const BusinessProfile = require('../models/BusinessProfile');
+const Vendor = require('../models/Vendor');
 const Product = require('../models/Product');
 const Inquiry = require('../models/Inquiry');
 const Lead = require('../models/Lead');
