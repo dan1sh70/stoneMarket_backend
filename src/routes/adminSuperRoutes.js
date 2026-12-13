@@ -771,18 +771,45 @@ router.delete('/locations/:stateId', async (req, res) => {
  */
 router.get('/businesses', async (req, res) => {
   try {
-    const { status, is_verified, business_type } = req.query;
+    const { status, is_verified, business_type, search, page, limit } = req.query;
     const filter = {};
     if (status) filter.status = status;
-    if (is_verified !== undefined) filter.is_verified = is_verified === 'true';
+    if (is_verified !== undefined && is_verified !== '') filter.is_verified = is_verified === 'true';
     if (business_type) filter.business_type = business_type;
+    if (search) {
+      filter.$or = [
+        { company_name: { $regex: search, $options: 'i' } },
+        { gst_number: { $regex: search, $options: 'i' } },
+        { phone: { $regex: search, $options: 'i' } }
+      ];
+    }
 
-    const businesses = await BusinessProfile.find(filter)
+    const baseQuery = BusinessProfile.find(filter)
       .select('company_name business_type status is_verified verification_status gst_number phone email address logo owners verification_steps documents createdAt userId')
       .populate('userId', 'name mobile email')
-      .sort({ createdAt: -1 })
+      .sort({ is_verified: 1, createdAt: -1 })
       .lean();
 
+    if (page || limit) {
+      const pageNum = Math.max(1, parseInt(page) || 1);
+      const limitNum = Math.min(100, Math.max(1, parseInt(limit) || 12));
+      const skip = (pageNum - 1) * limitNum;
+
+      const [items, total] = await Promise.all([
+        baseQuery.skip(skip).limit(limitNum),
+        BusinessProfile.countDocuments(filter)
+      ]);
+
+      return successResponse(res, 'Paginated platform businesses retrieved', {
+        items,
+        total,
+        page: pageNum,
+        limit: limitNum,
+        pages: Math.ceil(total / limitNum)
+      });
+    }
+
+    const businesses = await baseQuery;
     return successResponse(res, 'All platform businesses retrieved', businesses);
   } catch (err) {
     return errorResponse(res, err.message, err, 500);
