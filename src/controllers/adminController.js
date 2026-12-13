@@ -82,10 +82,43 @@ exports.updateVendorStatus = async (req, res, next) => {
 
 exports.getListings = async (req, res, next) => {
   try {
-    const products = await Product.find()
+    const { status, search, page, limit } = req.query;
+    const filter = {};
+    if (status) filter.status = status;
+    if (search) {
+      filter.$or = [
+        { name: { $regex: search, $options: 'i' } },
+        { category: { $regex: search, $options: 'i' } }
+      ];
+    }
+
+    const baseQuery = Product.find(filter)
+      .select('name category price selling_price priceRange pricing_unit cover_image images status vendorId businessProfileId createdAt')
       .populate('vendorId', 'businessName company_name name phone email address')
-      .populate('businessProfileId')
-      .sort({ createdAt: -1 });
+      .populate('businessProfileId', 'company_name business_type address')
+      .sort({ createdAt: -1 })
+      .lean();
+
+    if (page || limit) {
+      const pageNum = Math.max(1, parseInt(page) || 1);
+      const limitNum = Math.min(100, Math.max(1, parseInt(limit) || 10));
+      const skip = (pageNum - 1) * limitNum;
+
+      const [items, total] = await Promise.all([
+        baseQuery.skip(skip).limit(limitNum),
+        Product.countDocuments(filter)
+      ]);
+
+      return res.json({
+        items,
+        total,
+        page: pageNum,
+        limit: limitNum,
+        pages: Math.ceil(total / limitNum)
+      });
+    }
+
+    const products = await baseQuery;
     res.json(products);
   } catch (err) { next(err); }
 };
