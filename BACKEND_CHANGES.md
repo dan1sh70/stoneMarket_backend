@@ -117,3 +117,4 @@ In list APIs (`GET /api/mining/businesses`, `GET /api/manufacturers`, `GET /api/
 
 ### What was changed
 - **`backend code/src/controllers/manufacturerController.js` (`getColours`):** Added optional `state`, `city`, and `category_id` query parameters to `BusinessProfile.countDocuments(...)` so colour counts match the selected state/city/category.
+- **`backend code/src/controllers/manufacturerController.js` (`getManufacturers`):** Support `export_unit`, `is_export_unit`, and `unit_status=export` query parameters so Export Unit filtering matches both `is_export_unit: true` and `unit_status: 'export' | 'both'`.

@@ -94,7 +94,7 @@ exports.getCities = async (req, res, next) => {
 // 5 & 6 & 8. Get Listing / Filter / Search
 exports.getManufacturers = async (req, res, next) => {
   try {
-    const { category, type, state, district, city, colour_id, export_unit, verified, search, page = 1, per_page = 20 } = req.query;
+    const { category, type, state, district, city, colour_id, export_unit, is_export_unit, unit_status, verified, search, page = 1, per_page = 20 } = req.query;
     const limit = parseInt(per_page);
     const skip = (parseInt(page) - 1) * limit;
 
@@ -104,7 +104,9 @@ exports.getManufacturers = async (req, res, next) => {
     if (category) query.manufacturer_category = category;
     if (state) query['address.state'] = { $regex: new RegExp(state, 'i') };
     if (city || district) query['address.district'] = { $regex: new RegExp(city || district, 'i') };
-    if (export_unit === 'true') query.is_export_unit = true;
+    if (export_unit === 'true' || is_export_unit === 'true' || unit_status === 'export') {
+      query.$or = [{ is_export_unit: true }, { unit_status: { $in: ['export', 'both'] } }];
+    }
     if (colour_id) query.granite_colors = colour_id;
     if (verified === 'true') query.status = 'active'; // In our schema, active is verified generally, or could use another flag
 
