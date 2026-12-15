@@ -539,7 +539,13 @@ exports.getLocalNearby = async (req, res, next) => {
       distName = locWithDist?.districts?.find(d => d._id.toString() === city_id.toString())?.name || null;
     }
 
-    if (hasCoords) {
+    if (distName) {
+      vehicleQuery.city_name = { $regex: new RegExp(distName, 'i') };
+      vehicles = await TransportVehicle.find(vehicleQuery)
+        .populate('providerId', 'company_name logo cover_image is_verified verification_status owners address')
+        .populate('vehicleTypeId', 'name configuration icon')
+        .lean();
+    } else if (hasCoords) {
       // Use geospatial query or fallback computation
       try {
         vehicles = await TransportVehicle.find({
@@ -572,11 +578,6 @@ exports.getLocalNearby = async (req, res, next) => {
         });
       }
     } else {
-      // Fallback to city_id or city matching
-      if (distName) {
-        vehicleQuery.city_name = { $regex: new RegExp(distName, 'i') };
-      }
-
       vehicles = await TransportVehicle.find(vehicleQuery)
         .populate('providerId', 'company_name logo cover_image is_verified verification_status owners address')
         .populate('vehicleTypeId', 'name configuration icon')
@@ -585,8 +586,17 @@ exports.getLocalNearby = async (req, res, next) => {
 
     const vehicleItems = vehicles.map(v => {
       let dist = null;
-      if (hasCoords && v.location && v.location.coordinates) {
-        dist = calculateHaversineDistanceKm(parsedLat, parsedLon, v.location.coordinates[1], v.location.coordinates[0]);
+      if (hasCoords) {
+        const coords = v.location?.coordinates;
+        if (Array.isArray(coords) && coords.length === 2 && (coords[0] !== 0 || coords[1] !== 0)) {
+          dist = calculateHaversineDistanceKm(parsedLat, parsedLon, coords[1], coords[0]);
+        } else if (v.providerId?.address?.latitude != null && v.providerId?.address?.longitude != null) {
+          const pLat = Number(v.providerId.address.latitude);
+          const pLon = Number(v.providerId.address.longitude);
+          if (Number.isFinite(pLat) && Number.isFinite(pLon) && (pLat !== 0 || pLon !== 0)) {
+            dist = calculateHaversineDistanceKm(parsedLat, parsedLon, pLat, pLon);
+          }
+        }
       }
 
       const driverPhone = v.driver_phone || v.providerId?.owners?.[0]?.phone || null;

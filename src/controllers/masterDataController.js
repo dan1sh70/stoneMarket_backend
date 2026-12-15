@@ -28,8 +28,7 @@ exports.getStates = async (req, res, next) => {
 
       const enriched = await Promise.all(states.map(async (s) => {
         const count = await BusinessProfile.countDocuments({
-          business_type: { $in: [bType, 'transport_national', 'transport_local'] },
-          transport_category: { $in: [transport_type, 'both'] },
+          business_type: { $in: ['transport_national', 'transport_local'] },
           'address.state': { $regex: new RegExp(`^${s.name}$`, 'i') },
           status: 'active'
         });
@@ -83,8 +82,8 @@ exports.getDistricts = async (req, res, next) => {
 
       const enriched = await Promise.all(districts.map(async (d) => {
         const count = await BusinessProfile.countDocuments({
-          business_type: { $in: [bType, 'transport_national', 'transport_local'] },
-          transport_category: { $in: [transport_type, 'both'] },
+          business_type: { $in: ['transport_national', 'transport_local'] },
+          'address.state': { $regex: new RegExp(`^${state.name}$`, 'i') },
           'address.district': { $regex: new RegExp(`^${d.name}$`, 'i') },
           status: 'active'
         });

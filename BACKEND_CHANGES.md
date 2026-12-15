@@ -118,3 +118,17 @@ In list APIs (`GET /api/mining/businesses`, `GET /api/manufacturers`, `GET /api/
 ### What was changed
 - **`backend code/src/controllers/manufacturerController.js` (`getColours`):** Added optional `state`, `city`, and `category_id` query parameters to `BusinessProfile.countDocuments(...)` so colour counts match the selected state/city/category.
 - **`backend code/src/controllers/manufacturerController.js` (`getManufacturers`):** Support `export_unit`, `is_export_unit`, and `unit_status=export` query parameters so Export Unit filtering matches both `is_export_unit: true` and `unit_status: 'export' | 'both'`.
+
+---
+
+## 8. Include Local Transport Accounts in Transport States & Cities Counts
+
+### What was happening
+- `GET /api/v1/locations/states?transport_type=national` and `cities` in `masterDataController.js` filtered `transport_category: { $in: ['national', 'both'] }`, which excluded `transport_local` accounts (causing states like Karnataka with only Local Transport accounts to show `0` and be hidden).
+
+### What was changed
+- **`backend code/src/controllers/masterDataController.js` (`getStates`, `getDistricts`):** Count all active `transport_national` and `transport_local` profiles for the state/district so states and cities with Local Transport accounts appear properly.
+
+## 9. Nearby Businesses Filtering & Local Transport Distance Calculation
+- **`backend code/src/controllers/homeController.js` (`getNearbyBusinesses`):** Added category/business-type/service-category filtering (`category` / `business_type` query params), Haversine distance calculation from user `latitude`/`longitude` to each business's `address.latitude`/`address.longitude`, radius filtering (`radius` query param), nearest-first sorting, and real `distance.value` + `image_url`.
+- **`backend code/src/controllers/transportController.js` (`getLocalNearby`):** When `city_id` is passed alongside `latitude`/`longitude`, filter by the selected city instead of dropping vehicles outside `radius_km`, and compute `distance_km` from the user's coordinates using the vehicle's live coordinates (falling back to the provider's `address.latitude`/`longitude` if needed).

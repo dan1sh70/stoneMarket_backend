@@ -118,32 +118,125 @@ exports.getSupportServices = async (req, res, next) => {
   }
 };
 
+const calculateHaversineKm = (lat1, lon1, lat2, lon2) => {
+  const toRad = (deg) => (deg * Math.PI) / 180;
+  const R = 6371;
+  const dLat = toRad(lat2 - lat1);
+  const dLon = toRad(lon2 - lon1);
+  const a =
+    Math.sin(dLat / 2) * Math.sin(dLat / 2) +
+    Math.cos(toRad(lat1)) * Math.cos(toRad(lat2)) *
+    Math.sin(dLon / 2) * Math.sin(dLon / 2);
+  return Math.round(R * 2 * Math.atan2(Math.sqrt(a), Math.sqrt(1 - a)) * 10) / 10;
+};
+
 exports.getNearbyBusinesses = async (req, res, next) => {
   try {
-    const { latitude, longitude, radius = 50, limit = 10 } = req.query;
-    
-    let query = { status: 'active' };
-    
-    // If coords are provided, we could use MongoDB $nearSphere. 
-    // Wait, BusinessProfile has latitude and longitude as flat numbers, not a GeoJSON Point?
-    // Let's check BusinessProfile: address: { latitude: Number, longitude: Number }.
-    // Mongoose requires a 2dsphere index on a GeoJSON object for $nearSphere.
-    // If not GeoJSON, we fallback to simple bounded box or state/district fallback.
-    // The previous implementation for Vendor used `location: { type: 'Point', coordinates: [] }`. BusinessProfile does not have this.
-    // We will simulate basic matching for now or just return active businesses.
-    
+    const { latitude, longitude, radius, limit = 25, category, business_type } = req.query;
+
+    const query = { status: 'active' };
     if (req.query.state) query['address.state'] = req.query.state;
     if (req.query.district) query['address.district'] = req.query.district;
 
-    const businesses = await BusinessProfile.find(query).limit(parseInt(limit)).lean();
-    
-    const items = businesses.map(b => ({
+    const rawCategory = (category || business_type || '').toString().trim().toLowerCase();
+    if (rawCategory && rawCategory !== 'all' && rawCategory !== 'businesses' && rawCategory !== 'nearby businesses') {
+      const categoryMap = {
+        mining: ['mining'],
+        manufacturer: ['manufacturer'],
+        manufacturers: ['manufacturer'],
+        showroom: ['showroom'],
+        showrooms: ['showroom'],
+        trader: ['trader'],
+        traders: ['trader'],
+        buyer: ['buyer'],
+        buyers: ['buyer'],
+        transport: ['transport_national', 'transport_local'],
+        'local transport': ['transport_local'],
+        'national transport': ['transport_national'],
+      };
+
+      if (categoryMap[rawCategory]) {
+        query.business_type = { $in: categoryMap[rawCategory] };
+      } else {
+        const normalizedSlug = rawCategory.replace(/[^a-z0-9]+/g, '_').replace(/^_|_$/g, '');
+        const hyphenSlug = rawCategory.replace(/[^a-z0-9]+/g, '-').replace(/^-|-$/g, '');
+        const matchingServiceCats = await ServiceCategory.find({
+          $or: [
+            { name: { $regex: new RegExp(rawCategory.replace(/[.*+?^${}()|[\]\\]/g, '\\$&'), 'i') } },
+            { slug: hyphenSlug },
+            { slug: normalizedSlug },
+          ],
+        }).select('_id slug name').lean();
+
+        const serviceCatIds = matchingServiceCats.map((s) => s._id);
+        const typeCandidates = [normalizedSlug, hyphenSlug];
+        if (rawCategory.includes('crane')) typeCandidates.push('hydro_crane', 'crane_service');
+        if (rawCategory.includes('solar')) typeCandidates.push('solar_solutions', 'industrial_solar');
+        if (rawCategory.includes('blade')) typeCandidates.push('diamond_blades', 'blades_segments');
+        if (rawCategory.includes('abrasive') || rawCategory.includes('epoxy')) typeCandidates.push('abrasives_epoxy', 'abrasives');
+        if (rawCategory.includes('machine') && rawCategory.includes('repair')) typeCandidates.push('machine_repairing');
+        if (rawCategory.includes('machine') && rawCategory.includes('manufacturer')) typeCandidates.push('machine_manufacturer', 'stone_machinery');
+        if (rawCategory.includes('machinery') && rawCategory.includes('part')) typeCandidates.push('machinery_parts', 'machinery');
+        if (rawCategory.includes('electric')) typeCandidates.push('electrical_panel', 'electrical_repairing');
+        if (rawCategory.includes('water')) typeCandidates.push('water_supplier');
+        if (rawCategory.includes('brazing')) typeCandidates.push('brazing');
+        if (rawCategory.includes('powder') || rawCategory.includes('mineral')) typeCandidates.push('powder_supplier', 'mineral_supplier');
+        if (rawCategory.includes('hotel') || rawCategory.includes('restaurant')) typeCandidates.push('hotel_restaurant', 'hospitality');
+        if (rawCategory.includes('ca') || rawCategory.includes('tax')) typeCandidates.push('ca_tax_advisor');
+        if (rawCategory.includes('bank') || rawCategory.includes('loan')) typeCandidates.push('banking_loan', 'banking_services');
+
+        const orConditions = [{ business_type: { $in: typeCandidates } }];
+        if (serviceCatIds.length > 0) {
+          orConditions.push({ service_categories: { $in: serviceCatIds } });
+        }
+        query.$or = orConditions;
+      }
+    }
+
+    const parsedLat = parseFloat(latitude);
+    const parsedLon = parseFloat(longitude);
+    const hasUserCoords = !isNaN(parsedLat) && !isNaN(parsedLon);
+    const radiusNum = parseFloat(radius);
+    const hasRadius = !isNaN(radiusNum) && radiusNum > 0;
+    const maxLimit = Math.min(Math.max(parseInt(limit) || 25, 1), 100);
+
+    const businesses = await BusinessProfile.find(query).lean();
+
+    let enriched = businesses.map((b) => {
+      const bLat = Number(b.address?.latitude);
+      const bLon = Number(b.address?.longitude);
+      const hasBizCoords = Number.isFinite(bLat) && Number.isFinite(bLon) && (bLat !== 0 || bLon !== 0);
+      const distKm = (hasUserCoords && hasBizCoords)
+        ? calculateHaversineKm(parsedLat, parsedLon, bLat, bLon)
+        : null;
+
+      return {
+        b,
+        distKm,
+      };
+    });
+
+    if (hasUserCoords && hasRadius) {
+      enriched = enriched.filter((entry) => entry.distKm !== null && entry.distKm <= radiusNum);
+    }
+
+    if (hasUserCoords) {
+      enriched.sort((a, b) => {
+        if (a.distKm === null && b.distKm === null) return 0;
+        if (a.distKm === null) return 1;
+        if (b.distKm === null) return -1;
+        return a.distKm - b.distKm;
+      });
+    }
+
+    const items = enriched.slice(0, maxLimit).map(({ b, distKm }) => ({
       id: b._id,
       name: b.company_name,
       business_type: b.business_type,
       location: b.address,
-      distance: { value: 0, unit: 'km' }, // Mocked distance since we lack GeoJSON in BusinessProfile
-      verified: true
+      image_url: b.logo || (Array.isArray(b.cover_images) && b.cover_images[0]) || null,
+      distance: { value: distKm ?? 0, unit: 'km' },
+      verified: b.is_verified === true || b.verification_status === 'approved',
     }));
 
     return successResponse(res, 'Nearby businesses retrieved successfully', { items });
