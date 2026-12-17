@@ -905,7 +905,9 @@ router.put('/businesses/:id', async (req, res) => {
     const allowed = [
       'company_name', 'business_type', 'status', 'is_verified', 'verification_status',
       'gst_number', 'iec_number', 'ec_number', 'phone', 'email', 'website',
-      'company_details', 'about_business', 'established_year', 'monthly_capacity',
+      'company_details', 'about_business', 'established_year', 'monthly_capacity', 'capacity_unit',
+      'working_times', 'factory_timings', 'machines', 'granite_colors', 'service_categories',
+      'premises_status', 'is_export_unit', 'logo', 'cover_image', 'gallery_photos', 'gallery_videos',
       'address', 'owners'
     ];
     const update = {};
