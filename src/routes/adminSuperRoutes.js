@@ -918,11 +918,36 @@ router.put('/businesses/:id', async (req, res) => {
       update.verified_at = new Date();
     }
 
+    // Upload base64 media to R2 if provided
+    if (typeof update.logo === 'string' && update.logo.startsWith('data:image/')) {
+      update.logo = await processBase64Image(update.logo, `businesses/${req.params.id}/logo`);
+    }
+    if (typeof update.cover_image === 'string' && update.cover_image.startsWith('data:image/')) {
+      update.cover_image = await processBase64Image(update.cover_image, `businesses/${req.params.id}/cover`);
+    }
+    if (update.cover_image !== undefined) {
+      update.cover_images = update.cover_image ? [update.cover_image] : [];
+    }
+    if (Array.isArray(update.gallery_photos)) {
+      update.gallery_photos = await Promise.all(
+        update.gallery_photos.map(async (item) => {
+          const url = typeof item === 'string' ? item : item?.url;
+          const uploadedUrl = typeof url === 'string' && url.startsWith('data:image/')
+            ? await processBase64Image(url, `businesses/${req.params.id}/gallery`)
+            : url;
+          return typeof item === 'string' ? { url: uploadedUrl } : { ...item, url: uploadedUrl };
+        })
+      );
+    }
+
     const updated = await BusinessProfile.findByIdAndUpdate(
       req.params.id,
       { $set: update },
       { new: true }
-    ).populate('userId', 'name email mobile role status');
+    )
+      .populate('userId', 'name email mobile role status')
+      .populate('granite_colors', 'name image')
+      .populate('service_categories', 'name slug');
 
     if (!updated) {
       return errorResponse(res, 'Business profile not found', null, 404);
@@ -933,6 +958,8 @@ router.put('/businesses/:id', async (req, res) => {
       {
         $set: {
           businessName: updated.company_name,
+          logo: updated.logo || updated.owners?.[0]?.photo || null,
+          coverImage: updated.cover_image || null,
           status: updated.status === 'active' ? 'active' : 'pending'
         }
       }
