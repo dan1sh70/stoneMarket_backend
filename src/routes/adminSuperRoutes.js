@@ -972,6 +972,28 @@ router.put('/businesses/:id', async (req, res) => {
 });
 
 /**
+ * DELETE /api/admin/super/businesses/:id
+ * Delete business profile and its linked vendor & products
+ */
+router.delete('/businesses/:id', async (req, res) => {
+  try {
+    const profile = await BusinessProfile.findByIdAndDelete(req.params.id);
+    if (!profile) {
+      return errorResponse(res, 'Business profile not found', null, 404);
+    }
+
+    const vendor = await Vendor.findOneAndDelete({ userId: profile.userId });
+    const productOr = [{ businessProfileId: profile._id }];
+    if (vendor) productOr.push({ vendorId: vendor._id });
+    await Product.deleteMany({ $or: productOr });
+
+    return successResponse(res, 'Business and associated catalog deleted successfully', { id: req.params.id });
+  } catch (err) {
+    return errorResponse(res, err.message, err, 500);
+  }
+});
+
+/**
  * PUT /api/admin/super/products/:id
  * Update product details and images (supports base64 upload to R2 + deleting existing URLs)
  */
