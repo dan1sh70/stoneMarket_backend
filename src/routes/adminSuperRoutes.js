@@ -840,6 +840,13 @@ router.put('/businesses/:id/verify', async (req, res) => {
       { new: true }
     );
 
+    if (updated && updated.userId) {
+      await Vendor.findOneAndUpdate(
+        { userId: updated.userId },
+        { $set: { status: updated.status === 'active' ? 'active' : 'pending' } }
+      ).catch(() => {});
+    }
+
     return successResponse(res, 'Business verification updated successfully', updated);
   } catch (err) {
     return errorResponse(res, err.message, err, 500);
