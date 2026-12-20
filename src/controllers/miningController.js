@@ -97,13 +97,27 @@ const stripLargeBase64 = (val) =>
 exports.getMiningStates = async (req, res, next) => {
   try {
     const states = await Location.find().lean();
+    const { mining_category_id } = req.query;
+    const categorySlug = req.params.category;
+    let resolvedCategoryId = mining_category_id ? String(mining_category_id).trim() : '';
+    if (!resolvedCategoryId && categorySlug && categorySlug !== 'all') {
+      const catDoc = await MiningCategory.findOne({ slug: categorySlug }).select('_id').lean();
+      if (catDoc) resolvedCategoryId = catDoc._id.toString();
+    }
 
     const items = await Promise.all(states.map(async (s) => {
-      const count = await BusinessProfile.countDocuments({
+      const countQuery = {
         business_type: 'mining',
         status: 'active',
         'address.state': { $regex: new RegExp(`^${s.name}$`, 'i') }
-      });
+      };
+      if (resolvedCategoryId) {
+        countQuery.$or = [
+          { mining_categories: resolvedCategoryId },
+          { mining_category: resolvedCategoryId }
+        ];
+      }
+      const count = await BusinessProfile.countDocuments(countQuery);
       return {
         state_id: s._id,
         name: s.name,
@@ -140,9 +154,17 @@ exports.searchMiningLocations = async (req, res, next) => {
 exports.getMiningColours = async (req, res, next) => {
   try {
     const stateFilter = req.query.state || req.query.state_id;
+    const { mining_category_id } = req.query;
     const query = { business_type: 'mining', status: 'active' };
     if (stateFilter) {
       query['address.state'] = { $regex: new RegExp(`^${stateFilter}$`, 'i') };
+    }
+    if (mining_category_id && String(mining_category_id).trim()) {
+      const catId = String(mining_category_id).trim();
+      query.$or = [
+        { mining_categories: catId },
+        { mining_category: catId }
+      ];
     }
 
     const profiles = await BusinessProfile.find(query)
@@ -187,6 +209,13 @@ exports.getMiningBusinesses = async (req, res, next) => {
     if (search) query.$text = { $search: search };
     if (state_id) query['address.state'] = { $regex: new RegExp(`^${state_id}$`, 'i') };
     if (colour_id) query.granite_colors = colour_id;
+    if (mining_category_id && String(mining_category_id).trim()) {
+      const catId = String(mining_category_id).trim();
+      query.$or = [
+        { mining_categories: catId },
+        { mining_category: catId }
+      ];
+    }
     
     const businesses = await BusinessProfile.find(query)
       .populate('granite_colors', 'name image')

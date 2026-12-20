@@ -62,10 +62,17 @@ exports.getCities = async (req, res, next) => {
     if (state && state.districts) {
       cities = await Promise.all(state.districts.map(async (d) => {
         if (search && !d.name.toLowerCase().includes(search.toLowerCase())) return null;
+        const escapedName = d.name.trim().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        const cityRegex = new RegExp(`(^|,|\\s)${escapedName}($|,|\\s)`, 'i');
         
         let query = {
           'address.state': { $regex: new RegExp(`^${state.name}$`, 'i') },
-          'address.district': { $regex: new RegExp(`^${d.name}$`, 'i') },
+          $or: [
+            { 'address.district': { $regex: new RegExp(`^${escapedName}$`, 'i') } },
+            { 'address.area': { $regex: cityRegex } },
+            { 'address.city': { $regex: new RegExp(`^${escapedName}$`, 'i') } },
+            { 'address.full_address': { $regex: cityRegex } }
+          ],
           business_type: 'trader',
           status: 'active'
         };
@@ -80,7 +87,7 @@ exports.getCities = async (req, res, next) => {
           trader_count: count
         };
       }));
-      cities = cities.filter(Boolean);
+      cities = cities.filter(Boolean).filter(c => c.trader_count > 0);
     } else {
       cities = [];
     }
@@ -160,7 +167,7 @@ exports.getTraderProfile = async (req, res, next) => {
     const profile = await BusinessProfile.findOne({ _id: id, business_type: 'trader', status: 'active' })
       .populate('trader_categories', 'name')
       .populate('brands', 'name logo')
-      .populate('granite_colors', 'name') // Materials
+      .populate('granite_colors', 'name image') // Materials
       .lean();
 
     if (!profile) {
@@ -172,7 +179,10 @@ exports.getTraderProfile = async (req, res, next) => {
       .limit(5)
       .lean();
 
-    const products = await Product.find({ vendorId: profile._id, status: 'active' }).limit(10).lean();
+    const products = await Product.find({
+      $or: [{ vendorId: profile._id }, { businessProfileId: profile._id }],
+      status: 'active',
+    }).limit(10).lean();
 
     const data = {
       id: profile._id,

@@ -195,6 +195,7 @@ const businessProfileSchema = new mongoose.Schema({
   mining_permit_number: { type: String },
   quarry_specialties: [{ type: String }],
   mining_category: { type: mongoose.Schema.Types.ObjectId, ref: 'MiningCategory' },
+  mining_categories: [{ type: mongoose.Schema.Types.ObjectId, ref: 'MiningCategory' }],
   iec_number: { type: String }, // Manufacturer & Trader
   is_export_unit: { type: Boolean },
   export_countries: [{ type: String }],

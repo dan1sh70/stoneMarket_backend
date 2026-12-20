@@ -132,3 +132,9 @@ In list APIs (`GET /api/mining/businesses`, `GET /api/manufacturers`, `GET /api/
 ## 9. Nearby Businesses Filtering & Local Transport Distance Calculation
 - **`backend code/src/controllers/homeController.js` (`getNearbyBusinesses`):** Added category/business-type/service-category filtering (`category` / `business_type` query params), Haversine distance calculation from user `latitude`/`longitude` to each business's `address.latitude`/`address.longitude`, radius filtering (`radius` query param), nearest-first sorting, and real `distance.value` + `image_url`.
 - **`backend code/src/controllers/transportController.js` (`getLocalNearby`):** When `city_id` is passed alongside `latitude`/`longitude`, filter by the selected city instead of dropping vehicles outside `radius_km`, and compute `distance_km` from the user's coordinates using the vehicle's live coordinates (falling back to the provider's `address.latitude`/`longitude` if needed).
+
+## 10. Mining Categories Multi-Select & Trader Cities/Profile Fixes
+- **`backend code/src/models/BusinessProfile.js`:** Added `mining_categories` (`[ObjectId]` ref `'MiningCategory'`) alongside `mining_category`.
+- **`backend code/src/validations/registrationValidation.js` (`miningStep1`) & `backend code/src/controllers/registrationController.js`:** Accepted and persisted `mining_categories` (multi-select) and `mining_category` during Mining signup.
+- **`backend code/src/controllers/miningController.js` (`getMiningStates`, `getMiningColours`, `getMiningBusinesses`):** Filtered active mining accounts by `mining_category_id` (matching `mining_categories` or `mining_category`) when provided.
+- **`backend code/src/controllers/traderController.js` (`getCities`, `getTraderProfile`):** Matched city/area/full_address in `getCities` and filtered out cities with `trader_count === 0`; populated `granite_colors` with `image` and queried products by `vendorId` or `businessProfileId` in `getTraderProfile`.

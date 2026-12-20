@@ -130,6 +130,10 @@ exports.submitRegistration = async (req, res, next) => {
       established_year: step1.established_year,
       company_details: step1.company_details,
       granite_colors: step1.granite_colors,
+      mining_categories: Array.isArray(step1.mining_categories) && step1.mining_categories.length > 0
+        ? step1.mining_categories
+        : (step1.mining_category ? [step1.mining_category] : []),
+      mining_category: step1.mining_category || (Array.isArray(step1.mining_categories) && step1.mining_categories[0]) || undefined,
       ec_number: step1.ec_number,
       iec_number: step1.iec_number,
       is_export_unit: step1.is_export_unit,

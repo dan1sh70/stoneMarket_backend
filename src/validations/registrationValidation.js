@@ -30,6 +30,8 @@ exports.miningStep1 = Joi.object({
   ...commonStep1,
   ec_number: Joi.string().required(),
   granite_colors: Joi.array().items(Joi.string()).min(1).required(),
+  mining_categories: Joi.array().items(Joi.string()).min(1).optional(),
+  mining_category: Joi.string().optional(),
   monthly_capacity_ton: Joi.number().min(0).required(),
   machines: Joi.array().items(Joi.object({
     machine_name: Joi.string().required(),
