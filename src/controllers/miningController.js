@@ -94,6 +94,37 @@ const stripLargeBase64 = (val) =>
     ? null
     : val;
 
+const buildMiningCategoryFilter = async (rawCategoryId) => {
+  const catId = rawCategoryId ? String(rawCategoryId).trim() : '';
+  if (!catId) return null;
+
+  const catDoc = await MiningCategory.findById(catId).select('slug name').lean();
+  const label = `${catDoc?.slug || ''} ${catDoc?.name || ''}`.toLowerCase();
+  const isGranite = label.includes('granite');
+
+  if (isGranite) {
+    return {
+      $or: [
+        { mining_categories: catId },
+        { mining_category: catId },
+        {
+          $and: [
+            { $or: [{ mining_categories: { $exists: false } }, { mining_categories: { $size: 0 } }] },
+            { $or: [{ mining_category: { $exists: false } }, { mining_category: null }] }
+          ]
+        }
+      ]
+    };
+  }
+
+  return {
+    $or: [
+      { mining_categories: catId },
+      { mining_category: catId }
+    ]
+  };
+};
+
 exports.getMiningStates = async (req, res, next) => {
   try {
     const states = await Location.find().lean();
@@ -104,19 +135,15 @@ exports.getMiningStates = async (req, res, next) => {
       const catDoc = await MiningCategory.findOne({ slug: categorySlug }).select('_id').lean();
       if (catDoc) resolvedCategoryId = catDoc._id.toString();
     }
+    const categoryFilter = await buildMiningCategoryFilter(resolvedCategoryId);
 
     const items = await Promise.all(states.map(async (s) => {
       const countQuery = {
         business_type: 'mining',
         status: 'active',
-        'address.state': { $regex: new RegExp(`^${s.name}$`, 'i') }
+        'address.state': { $regex: new RegExp(`^${s.name}$`, 'i') },
+        ...(categoryFilter || {})
       };
-      if (resolvedCategoryId) {
-        countQuery.$or = [
-          { mining_categories: resolvedCategoryId },
-          { mining_category: resolvedCategoryId }
-        ];
-      }
       const count = await BusinessProfile.countDocuments(countQuery);
       return {
         state_id: s._id,
@@ -160,11 +187,10 @@ exports.getMiningColours = async (req, res, next) => {
       query['address.state'] = { $regex: new RegExp(`^${stateFilter}$`, 'i') };
     }
     if (mining_category_id && String(mining_category_id).trim()) {
-      const catId = String(mining_category_id).trim();
-      query.$or = [
-        { mining_categories: catId },
-        { mining_category: catId }
-      ];
+      const categoryFilter = await buildMiningCategoryFilter(mining_category_id);
+      if (categoryFilter) {
+        Object.assign(query, categoryFilter);
+      }
     }
 
     const profiles = await BusinessProfile.find(query)
@@ -210,13 +236,12 @@ exports.getMiningBusinesses = async (req, res, next) => {
     if (state_id) query['address.state'] = { $regex: new RegExp(`^${state_id}$`, 'i') };
     if (colour_id) query.granite_colors = colour_id;
     if (mining_category_id && String(mining_category_id).trim()) {
-      const catId = String(mining_category_id).trim();
-      query.$or = [
-        { mining_categories: catId },
-        { mining_category: catId }
-      ];
+      const categoryFilter = await buildMiningCategoryFilter(mining_category_id);
+      if (categoryFilter) {
+        Object.assign(query, categoryFilter);
+      }
     }
-    
+
     const businesses = await BusinessProfile.find(query)
       .populate('granite_colors', 'name image')
       .skip(skip)
