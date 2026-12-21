@@ -249,16 +249,19 @@ exports.getManufacturerProfile = async (req, res, next) => {
       business_details: {
         gst_number: profile.gst_number,
         iec_number: profile.iec_number,
+        ec_number: profile.ec_number,
         state: profile.address?.state,
         district: profile.address?.district,
         area: profile.address?.area,
         address: profile.address?.full_address,
         google_map_location: profile.address?.google_map_location,
+        latitude: profile.address?.latitude,
+        longitude: profile.address?.longitude,
         established_year: profile.established_year,
         is_export_unit: profile.is_export_unit,
         monthly_capacity: profile.monthly_capacity,
-        capacity_unit: "sqft",
-        working_time: profile.working_times ? { from: "08:00", to: "20:00" } : null
+        capacity_unit: profile.capacity_unit || 'Sq.Ft',
+        working_time: profile.working_times || profile.factory_timings || null
       },
       colours: profile.granite_colors || [],
       products: products.map(p => ({

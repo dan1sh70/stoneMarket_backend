@@ -44,7 +44,7 @@ exports.register = async (req, res, next) => {
     const { name, mobile, email, password, role } = value;
 
     const userExists = await User.findOne({ mobile });
-    if (userExists) {
+    if (userExists && userExists.registration_completed !== false) {
       return errorResponse(res, 'User already exists with this mobile number', null, 400);
     }
 
@@ -57,17 +57,35 @@ exports.register = async (req, res, next) => {
     const otpCode = generateOTP();
     await sendSMS(mobile, `OTP for ${mobile} is ${otpCode}`);
 
-    const user = await User.create({
-      name,
-      mobile,
-      email,
-      password: hashedPassword,
-      role,
-      otp: {
+    let user;
+    if (userExists) {
+      const RegistrationDraft = require('../models/RegistrationDraft');
+      await RegistrationDraft.deleteMany({ userId: userExists._id });
+      userExists.name = name;
+      if (email) userExists.email = email;
+      if (hashedPassword) userExists.password = hashedPassword;
+      userExists.role = role;
+      userExists.status = 'pending';
+      userExists.registration_completed = false;
+      userExists.otp = {
         code: otpCode,
         expiresAt: new Date(Date.now() + parseInt(process.env.OTP_EXPIRY_MINUTES || 5) * 60000)
-      }
-    });
+      };
+      user = await userExists.save();
+    } else {
+      user = await User.create({
+        name,
+        mobile,
+        email,
+        password: hashedPassword,
+        role,
+        registration_completed: false,
+        otp: {
+          code: otpCode,
+          expiresAt: new Date(Date.now() + parseInt(process.env.OTP_EXPIRY_MINUTES || 5) * 60000)
+        }
+      });
+    }
 
     return successResponse(res, 'User registered. OTP sent to mobile.', { userId: user._id }, {}, 201);
   } catch (err) {
@@ -166,6 +184,10 @@ exports.login = async (req, res, next) => {
       if (!isMatch) return errorResponse(res, 'Invalid credentials', null, 401);
     } else {
       return errorResponse(res, 'Provide either mobile+OTP or email+password', null, 400);
+    }
+
+    if (user.registration_completed === false) {
+       return errorResponse(res, 'Registration incomplete. Please complete the registration form or sign up again.', null, 403);
     }
 
     if (user.status !== 'active') {
@@ -415,6 +437,30 @@ exports.resetPassword = async (req, res, next) => {
     await user.save();
 
     return successResponse(res, 'Password reset successful');
+  } catch (err) {
+    next(err);
+  }
+};
+
+// @desc    Abort incomplete registration and remove pending user/draft
+// @route   DELETE /api/v1/auth/abort-registration
+// @access  Private
+exports.abortRegistration = async (req, res, next) => {
+  try {
+    const user = await User.findById(req.user.id);
+    if (!user) {
+      return successResponse(res, 'No pending registration found');
+    }
+
+    if (user.registration_completed !== false) {
+      return errorResponse(res, 'Cannot abort a completed account', null, 400);
+    }
+
+    const RegistrationDraft = require('../models/RegistrationDraft');
+    await RegistrationDraft.deleteMany({ userId: user._id });
+    await User.deleteOne({ _id: user._id });
+
+    return successResponse(res, 'Registration aborted successfully');
   } catch (err) {
     next(err);
   }

@@ -21,6 +21,9 @@ const commonStep3 = {
   district: Joi.string().required(),
   area: Joi.string().required(),
   google_map_location: Joi.string().optional(),
+  latitude: Joi.number().optional(),
+  longitude: Joi.number().optional(),
+  premises_status: Joi.string().valid('owned', 'rented').optional(),
   terms_accepted: Joi.boolean().valid(true).required(),
   privacy_policy_accepted: Joi.boolean().valid(true).required()
 };
@@ -29,10 +32,12 @@ const commonStep3 = {
 exports.miningStep1 = Joi.object({
   ...commonStep1,
   ec_number: Joi.string().required(),
+  iec_number: Joi.string().allow('', null).optional(),
   granite_colors: Joi.array().items(Joi.string()).min(1).required(),
   mining_categories: Joi.array().items(Joi.string()).min(1).optional(),
   mining_category: Joi.string().optional(),
   monthly_capacity_ton: Joi.number().min(0).required(),
+  capacity_unit: Joi.string().valid('Ton', 'Cubic Meter', 'Tons', 'Sq.Ft', 'Sq.ft', 'Sq.Mtr').optional(),
   machines: Joi.array().items(Joi.object({
     machine_name: Joi.string().required(),
     quantity: Joi.number().min(1).required()
@@ -43,10 +48,13 @@ exports.miningStep1 = Joi.object({
 // Manufacturer Validation
 exports.manufacturerStep1 = Joi.object({
   ...commonStep1,
-  iec_number: Joi.string().optional(),
+  iec_number: Joi.string().allow('', null).optional(),
   granite_colors: Joi.array().items(Joi.string()).min(1).required(),
+  manufacturer_categories: Joi.array().items(Joi.string()).min(1).optional(),
+  manufacturer_category: Joi.string().optional(),
   is_export_unit: Joi.boolean().required(),
   monthly_capacity_sqf: Joi.number().min(0).required(),
+  capacity_unit: Joi.string().valid('Ton', 'Cubic Meter', 'Tons', 'Sq.Ft', 'Sq.ft', 'Sq.Mtr').optional(),
   machines: Joi.array().items(Joi.object({
     machine_name: Joi.string().required(),
     quantity: Joi.number().min(1).required()

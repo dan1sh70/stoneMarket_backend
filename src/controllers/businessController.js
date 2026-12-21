@@ -6,7 +6,7 @@ exports.getBusinessProfile = async (req, res, next) => {
   try {
     const profile = await BusinessProfile.findById(req.params.id)
       .populate('service_categories', 'name slug icon')
-      .populate('granite_colors', 'name hex')
+      .populate('granite_colors', 'name hex image')
       .populate('userId', 'mobile phone email')
       .lean();
 
@@ -79,8 +79,11 @@ exports.getBusinessProfile = async (req, res, next) => {
       premises_status: profile.premises_status || null,
       factory_type: profile.factory_type || null,
       factory_timings: profile.factory_timings || null,
+      working_time: profile.working_times || profile.factory_timings || null,
+      working_times: profile.working_times || null,
       working_hours: profile.working_hours || null,
       monthly_capacity: profile.monthly_capacity || null,
+      capacity_unit: profile.capacity_unit || (profile.business_type === 'mining' ? 'Ton' : 'Sq.Ft'),
       machines: profile.machines || [],
       granite_colors: profile.granite_colors || [],
       services: (profile.service_categories || []).map(s => ({

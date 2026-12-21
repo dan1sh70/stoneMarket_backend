@@ -49,6 +49,7 @@ const userSchema = new mongoose.Schema({
   },
   googleProviderId: { type: String, sparse: true, unique: true },
   status: { type: String, enum: ['active', 'suspended', 'pending'], default: 'pending' },
+  registration_completed: { type: Boolean, default: true },
   otp: {
     code: String,
     expiresAt: Date

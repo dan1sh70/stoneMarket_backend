@@ -10,7 +10,8 @@ const {
   forgotPassword,
   resetPassword,
   googleLogin,
-  requestOTP
+  requestOTP,
+  abortRegistration
 } = require('../controllers/authController');
 const { protect } = require('../middleware/auth');
 
@@ -28,5 +29,7 @@ router.post('/otp/verify', verifyOTP);
 
 router.get('/me', protect, getMe);
 router.post('/logout', protect, logout);
+router.delete('/abort-registration', protect, abortRegistration);
+router.post('/abort-registration', protect, abortRegistration);
 
 module.exports = router;

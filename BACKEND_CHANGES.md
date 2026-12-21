@@ -138,3 +138,15 @@ In list APIs (`GET /api/mining/businesses`, `GET /api/manufacturers`, `GET /api/
 - **`backend code/src/validations/registrationValidation.js` (`miningStep1`) & `backend code/src/controllers/registrationController.js`:** Accepted and persisted `mining_categories` (multi-select) and `mining_category` during Mining signup.
 - **`backend code/src/controllers/miningController.js` (`getMiningStates`, `getMiningColours`, `getMiningBusinesses`):** Filtered active mining accounts by `mining_category_id` (matching `mining_categories` or `mining_category`) when provided.
 - **`backend code/src/controllers/traderController.js` (`getCities`, `getTraderProfile`):** Matched city/area/full_address in `getCities` and filtered out cities with `trader_count === 0`; populated `granite_colors` with `image` and queried products by `vendorId` or `businessProfileId` in `getTraderProfile`.
+
+## 11. Signup Map Coordinates, EC/IEC, Capacity Unit, Premises, Manufacturer Categories & Working Time
+- **`backend code/src/models/BusinessProfile.js`:** Added `manufacturer_categories` (`[ObjectId]` ref `'ManufacturerCategory'`).
+- **`backend code/src/validations/registrationValidation.js`:** Allowed `latitude`, `longitude`, and `premises_status` on `commonStep3`; added `iec_number` & `capacity_unit` on `miningStep1`; added `manufacturer_categories`, `manufacturer_category`, & `capacity_unit` on `manufacturerStep1`.
+- **`backend code/src/controllers/registrationController.js`:** Saved `manufacturer_categories`, `manufacturer_category`, `capacity_unit`, and extracted/persisted `address.latitude` and `address.longitude` from `step3` or `google_map_location`.
+- **`backend code/src/controllers/manufacturerController.js` (`getManufacturerProfile`):** Returned `ec_number`, actual `capacity_unit`, actual `working_time` (instead of hardcoded `08:00`–`20:00`), and `latitude`/`longitude`.
+- **`backend code/src/controllers/businessController.js` (`getBusinessProfile`):** Populated `granite_colors` with `image` and returned `capacity_unit`, `working_time`, and `working_times`.
+
+## 12. Defer Account Completion Until Registration Form Submit & Allow Abort
+- **`backend code/src/models/User.js`:** Added `registration_completed` (`Boolean`, default `true` for existing users).
+- **`backend code/src/controllers/authController.js` & `backend code/src/routes/auth.js`:** Set `registration_completed: false` on initial `/register`; allow re-registering/resuming if `registration_completed === false`; block `/login` until `registration_completed` is `true`; added `DELETE / POST /api/v1/auth/abort-registration` to delete incomplete `User` + `RegistrationDraft`.
+- **`backend code/src/controllers/registrationController.js` (`submitRegistration`):** Set `registration_completed: true` only when the registration form is finally submitted.
