@@ -1115,6 +1115,25 @@ async function seedDefaultCustomPages(adminUserId) {
     ];
     await CustomPage.insertMany(defaults);
   }
+
+  // Added after the pages above, so databases that are already seeded need it too
+  await CustomPage.updateOne(
+    { slug: 'help-support' },
+    {
+      $setOnInsert: {
+        title: 'Help & Support',
+        category: 'support',
+        summary: 'Contact details and frequently asked questions.',
+        content: `<h2>Contact Us</h2><p><b>Phone:</b> <a href="tel:+9118001234567">+91 1800 123 4567</a><br><b>Email:</b> <a href="mailto:support@stonemarketindia.com">support@stonemarketindia.com</a><br><b>Hours:</b> Mon – Sat, 9:00 AM – 7:00 PM IST</p><h2>Frequently Asked Questions</h2><h3>How do I submit quotations to incoming buyer leads?</h3><p>Navigate to Received Inquiries, open any lead card, click "Send Quote", adjust your unit price, taxes and delivery timeline, and submit.</p><h3>Can I request quotations from multiple suppliers simultaneously?</h3><p>Yes! When submitting a quotation request, select multi-supplier dispatch to receive competitive quotes from eligible verified suppliers.</p><h3>What happens during Quiet Hours?</h3><p>Non-critical push notifications are paused during your quiet hours schedule, while your inquiries and transactions are safely stored.</p>`,
+        status: 'published',
+        meta_title: 'Help & Support | Stone Market India',
+        meta_description: 'Contact Stone Market India support and read frequently asked questions.',
+        is_system: true,
+        created_by: adminUserId,
+      }
+    },
+    { upsert: true }
+  );
 }
 
 /**
